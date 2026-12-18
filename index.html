@@ -328,6 +328,369 @@
       border-color: #334155 !important;
       color: #e2e8f0 !important;
     }
+
+    /* Global Primary Button Press Feedback & Ripple (0.6s) */
+    .tsu-ripple-host {
+      position: relative;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease !important;
+      will-change: transform;
+    }
+    .tsu-ripple-host:active:not(:disabled),
+    .tsu-ripple-host.tsu-pressing:not(:disabled) {
+      transform: scale(0.93) !important;
+      transition: transform 0.08s ease-out !important;
+    }
+    .tsu-ripple-wave {
+      position: absolute;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+      transform: scale(0);
+      opacity: 1;
+      animation: tsuRippleExpand 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes tsuRippleExpand {
+      0% { transform: scale(0); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tsu-ripple-host,
+      .tsu-ripple-host:active:not(:disabled),
+      .tsu-ripple-host.tsu-pressing:not(:disabled) {
+        transform: none !important;
+        transition: none !important;
+      }
+      .tsu-ripple-wave {
+        animation: none !important;
+        display: none !important;
+      }
+    }
+    body.ui-no-motion .tsu-ripple-host:active:not(:disabled),
+    body.ui-no-motion .tsu-ripple-host.tsu-pressing:not(:disabled) {
+      transform: none !important;
+    }
+    body.ui-no-motion .tsu-ripple-wave {
+      display: none !important;
+    }
+
+    /* Inline Email Validation Feedback */
+    .tsu-email-wrap {
+      position: relative;
+      display: block;
+    }
+    .tsu-email-invalid {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16) !important;
+    }
+    .tsu-email-valid {
+      border-color: #10b981 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+      padding-right: 2.5rem !important;
+    }
+    @keyframes tsuInputShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .tsu-shake-once {
+      animation: tsuInputShake 0.36s ease-in-out 1;
+    }
+    .tsu-email-check {
+      position: absolute;
+      right: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%) scale(0);
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 9999px;
+      background: #10b981;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+    @keyframes tsuCheckPop {
+      0% { transform: translateY(-50%) scale(0); opacity: 0; }
+      65% { transform: translateY(-50%) scale(1.22); opacity: 1; }
+      100% { transform: translateY(-50%) scale(1); opacity: 1; }
+    }
+    .tsu-email-check.tsu-pop-in {
+      animation: tsuCheckPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .tsu-email-msg {
+      display: block;
+      margin-top: 0.3rem;
+      font-size: 11px;
+      font-weight: 500;
+      color: #dc2626;
+      line-height: 1.35;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tsu-shake-once, .tsu-email-check.tsu-pop-in { animation: none !important; }
+      .tsu-email-check.tsu-pop-in { transform: translateY(-50%) scale(1); opacity: 1; }
+    }
+
+    /* Loading -> Green Check Circle -> Expanded 'ส่งแล้ว' Submit Button */
+    .tsu-load-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      overflow: hidden;
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s ease, border-radius 0.28s ease, background-color 0.25s ease, transform 0.2s ease !important;
+    }
+    .tsu-load-btn.is-loading,
+    .tsu-load-btn.is-success {
+      width: 42px !important;
+      min-width: 42px !important;
+      height: 42px !important;
+      padding: 0 !important;
+      border-radius: 9999px !important;
+      pointer-events: none !important;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .tsu-load-btn.is-success,
+    .tsu-load-btn.is-done {
+      background-color: #10b981 !important;
+      border-color: #10b981 !important;
+      color: #ffffff !important;
+    }
+    .tsu-load-btn.is-done {
+      pointer-events: none !important;
+    }
+    @keyframes tsuBtnSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .tsu-btn-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 9999px;
+      animation: tsuBtnSpin 0.65s linear infinite;
+    }
+    @keyframes tsuBtnCheckBounce {
+      0% { transform: scale(0); opacity: 0; }
+      65% { transform: scale(1.28); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .tsu-btn-check {
+      display: inline-flex;
+      animation: tsuBtnCheckBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Skeleton Loading Shimmer (circle avatar + 2 lines) & Staggered Reveal */
+    .tsu-skel-card {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 1rem;
+      border-radius: 1rem;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+    }
+    .tsu-skel-avatar,
+    .tsu-skel-line {
+      position: relative;
+      overflow: hidden;
+      background: #e2e8f0;
+    }
+    .tsu-skel-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .tsu-skel-line {
+      height: 11px;
+      border-radius: 9999px;
+    }
+    .tsu-skel-avatar::after,
+    .tsu-skel-line::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 50%, transparent 100%);
+      animation: tsuShimmerSweep 1.15s infinite;
+    }
+    @keyframes tsuShimmerSweep {
+      100% { transform: translateX(100%); }
+    }
+    body.dark-mode .tsu-skel-card {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    body.dark-mode .tsu-skel-avatar,
+    body.dark-mode .tsu-skel-line {
+      background: #334155;
+    }
+    body.dark-mode .tsu-skel-avatar::after,
+    body.dark-mode .tsu-skel-line::after {
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
+    }
+    @keyframes tsuRowFadeRise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tsu-row-reveal {
+      opacity: 0;
+      animation: tsuRowFadeRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--tsu-delay, 0ms);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tsu-skel-avatar::after, .tsu-skel-line::after { animation: none !important; }
+      .tsu-row-reveal { opacity: 1 !important; animation: none !important; transform: none !important; }
+    }
+    body.ui-no-motion .tsu-skel-avatar::after,
+    body.ui-no-motion .tsu-skel-line::after { animation: none !important; }
+    body.ui-no-motion .tsu-row-reveal { opacity: 1 !important; animation: none !important; transform: none !important; }
+
+    /* Notification Badge Bump, Odometer Roller, Bell Swing & New Item Slide-Down */
+    #notif-badge {
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #notif-badge.hidden {
+      display: none !important;
+    }
+    @keyframes tsuBadgeBump {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.42); }
+      70% { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+    .tsu-badge-bump {
+      animation: tsuBadgeBump 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+    }
+    @keyframes tsuNumRollIn {
+      0% { transform: translateY(115%); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .tsu-num-roll {
+      display: inline-block;
+      animation: tsuNumRollIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes tsuBellSwing {
+      0%, 100% { transform: rotate(0deg); }
+      18% { transform: rotate(15deg); }
+      36% { transform: rotate(-12deg); }
+      54% { transform: rotate(8deg); }
+      72% { transform: rotate(-5deg); }
+      88% { transform: rotate(2deg); }
+    }
+    .tsu-bell-swing {
+      transform-origin: 50% 10%;
+      animation: tsuBellSwing 0.65s ease-in-out 1;
+    }
+    @keyframes tsuNotifSlideDown {
+      0% { opacity: 0; transform: translateY(-14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .tsu-notif-slide-in {
+      animation: tsuNotifSlideDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tsu-badge-bump, .tsu-num-roll, .tsu-bell-swing, .tsu-notif-slide-in { animation: none !important; }
+    }
+    body.ui-no-motion .tsu-badge-bump,
+    body.ui-no-motion .tsu-num-roll,
+    body.ui-no-motion .tsu-bell-swing,
+    body.ui-no-motion .tsu-notif-slide-in { animation: none !important; }
+
+    /* Undo Toast (slide-left row exit + 5s progress bar) & Pull to Refresh */
+    .tsu-row-slide-out {
+      transform: translateX(-110%) !important;
+      opacity: 0 !important;
+      max-height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      border-width: 0 !important;
+      overflow: hidden !important;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, max-height 0.32s ease, padding 0.32s ease, margin 0.32s ease !important;
+    }
+    #tsu-undo-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.5rem;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 95;
+      min-width: 260px;
+      max-width: min(92vw, 420px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 0.9rem;
+      overflow: hidden;
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+    #tsu-undo-toast.is-open {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @keyframes tsuUndoBar {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+    .tsu-undo-progress {
+      height: 3px;
+      background: #f97316;
+      animation: tsuUndoBar 5s linear forwards;
+    }
+    #tsu-ptr-indicator {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%) translateY(-56px);
+      z-index: 80;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0284c7;
+      pointer-events: none;
+      transition: transform 0.22s ease, opacity 0.2s ease;
+      opacity: 0;
+    }
+    body.dark-mode #tsu-ptr-indicator {
+      background: #1e293b;
+      border-color: #475569;
+      color: #38bdf8;
+    }
+    #tsu-ptr-indicator.is-refreshing svg {
+      animation: tsuBtnSpin 0.7s linear infinite;
+    }
+    @keyframes tsuOrangeGlow {
+      0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.65); border-color: #f97316; }
+      60% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0.12); border-color: #f97316; }
+      100% { box-shadow: none; }
+    }
+    .tsu-new-orange-highlight {
+      border-color: #f97316 !important;
+      animation: tsuOrangeGlow 1.6s ease-out 1;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -781,7 +1144,10 @@
                 class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400/40 focus:border-sky-500 transition" />
             </div>
             <div>
-              <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">รหัสผ่าน / Password <span class="text-rose-500">*</span></label>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="login-password" class="block text-xs font-semibold text-slate-700">รหัสผ่าน / Password <span class="text-rose-500">*</span></label>
+                <button type="button" id="forgot-pw-btn" class="text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline transition">ลืมรหัสผ่าน?</button>
+              </div>
               <div class="relative">
                 <input id="login-password" type="password" required placeholder="••••••••"
                   class="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400/40 focus:border-sky-500 transition" />
@@ -1657,6 +2023,247 @@
           onMount: (mb, mf) => mf.querySelector('#pdpa-ok-btn').addEventListener('click', closeModal)
         });
       }
+      function openForgotPasswordModal() {
+        let step = 1; // 1=identify, 2=otp, 3=newpw
+        let targetUser = null;
+        let currentOtp = '';
+        let otpExpireAt = 0;
+        let otpAttempts = 0;
+        let countdownTimer = null;
+        let verifyChannel = 'email';
+        let verifyValue = '';
+
+        const clearTimer = () => {
+          if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        };
+        const genOtp = () => String(Math.floor(100000 + Math.random() * 900000));
+        const normPhone = s => String(s || '').replace(/\D+/g, '');
+
+        const renderStep = () => {
+          clearTimer();
+          if (step === 1) {
+            openModal({
+              title: 'ลืมรหัสผ่าน / ยืนยันตัวตนด้วย OTP',
+              size: 'max-w-md',
+              bodyHtml: `
+                <div class="space-y-4 text-xs">
+                  <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 leading-relaxed">
+                    เลือกยืนยันตัวตนด้วย <strong>อีเมล</strong> หรือ <strong>เบอร์โทรศัพท์</strong> ที่ลงทะเบียนไว้ในระบบ เพื่อรับรหัส OTP 6 หลักสำหรับตั้งรหัสผ่านใหม่
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50">
+                      <input type="radio" name="fp-channel" value="email" ${verifyChannel === 'email' ? 'checked' : ''} />
+                      <span class="font-semibold text-slate-800">อีเมล</span>
+                    </label>
+                    <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50">
+                      <input type="radio" name="fp-channel" value="phone" ${verifyChannel === 'phone' ? 'checked' : ''} />
+                      <span class="font-semibold text-slate-800">เบอร์โทรศัพท์</span>
+                    </label>
+                  </div>
+                  <div>
+                    <label id="fp-val-label" class="block font-semibold text-slate-700 mb-1">${verifyChannel === 'email' ? 'อีเมลที่ใช้สมัครสมาชิก' : 'เบอร์โทรศัพท์ที่ใช้สมัครสมาชิก'}</label>
+                    <input id="fp-val-input" type="${verifyChannel === 'email' ? 'text' : 'tel'}" value="${escapeHtml(verifyValue)}" placeholder="${verifyChannel === 'email' ? 'เช่น student@tsu.ac.th' : 'เช่น 0812345678'}"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400/40" />
+                  </div>
+                  <div id="fp-err" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></div>
+                  <p class="text-[11px] text-slate-400 leading-relaxed">
+                    หมายเหตุ: เนื่องจากเว็บไซต์ทำงานบน GitHub Pages (ไม่มีเซิร์ฟเวอร์ SMS/Email ในตัว) ระบบจะสร้างรหัส OTP จำลองแสดงให้ยืนยันบนหน้าจอทันที และส่งแจ้งเตือนเข้า Telegram Bot หากผู้ดูแลระบบเปิดใช้งานไว้
+                  </p>
+                </div>
+              `,
+              footerHtml: `
+                <button type="button" id="fp-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium">ยกเลิก</button>
+                <button type="button" id="fp-send-otp" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">ส่งรหัส OTP</button>
+              `,
+              onMount: (mb, mf) => {
+                const valInp = mb.querySelector('#fp-val-input');
+                const valLbl = mb.querySelector('#fp-val-label');
+                const errEl = mb.querySelector('#fp-err');
+                mb.querySelectorAll('input[name="fp-channel"]').forEach(r => r.addEventListener('change', () => {
+                  verifyChannel = r.value;
+                  valLbl.textContent = verifyChannel === 'email' ? 'อีเมลที่ใช้สมัครสมาชิก' : 'เบอร์โทรศัพท์ที่ใช้สมัครสมาชิก';
+                  valInp.placeholder = verifyChannel === 'email' ? 'เช่น student@tsu.ac.th' : 'เช่น 0812345678';
+                  valInp.type = verifyChannel === 'email' ? 'text' : 'tel';
+                  valInp.focus();
+                }));
+                mf.querySelector('#fp-cancel').addEventListener('click', () => { clearTimer(); closeModal(); });
+                mf.querySelector('#fp-send-otp').addEventListener('click', () => {
+                  verifyValue = sanitizeUserInput(valInp.value).trim();
+                  if (!verifyValue) {
+                    errEl.textContent = verifyChannel === 'email' ? 'กรุณากรอกอีเมล' : 'กรุณากรอกเบอร์โทรศัพท์';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  const found = state.users.find(u => {
+                    if (verifyChannel === 'email') return (u.email || '').toLowerCase() === verifyValue.toLowerCase();
+                    const np = normPhone(verifyValue);
+                    return np.length >= 9 && normPhone(u.phone) === np;
+                  });
+                  if (!found) {
+                    errEl.textContent = verifyChannel === 'email'
+                      ? 'ไม่พบบัญชีที่ใช้อีเมลนี้ในระบบ กรุณาตรวจสอบอีกครั้ง'
+                      : 'ไม่พบบัญชีที่ใช้เบอร์โทรศัพท์นี้ในระบบ (หากยังไม่ได้กรอกเบอร์ในบัญชี กรุณาใช้การยืนยันด้วยอีเมลหรือติดต่อแอดมิน)';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  if (found.suspended) {
+                    errEl.textContent = 'บัญชีนี้ถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  targetUser = found;
+                  currentOtp = genOtp();
+                  otpExpireAt = Date.now() + 3 * 60 * 1000;
+                  otpAttempts = 0;
+                  logAction(found.name, `ขอรีเซ็ตรหัสผ่านด้วย OTP ผ่าน${verifyChannel === 'email' ? 'อีเมล' : 'เบอร์โทร'}`, found.id, 'password');
+                  sendTelegramNotify(`🔐 คำขอรีเซ็ตรหัสผ่าน Tsu-Booking\nบัญชี: ${found.name} (${found.email || found.code})\nช่องทาง: ${verifyChannel === 'email' ? 'อีเมล' : 'เบอร์โทร'}\nรหัส OTP (หมดอายุใน 3 นาที): ${currentOtp}`);
+                  step = 2;
+                  renderStep();
+                });
+              }
+            });
+          } else if (step === 2) {
+            const tgCfg = getTelegramConfig();
+            const sentTg = tgCfg.enabled && tgCfg.botToken && tgCfg.chatId;
+            openModal({
+              title: 'กรอกรหัส OTP 6 หลัก',
+              size: 'max-w-md',
+              bodyHtml: `
+                <div class="space-y-4 text-xs">
+                  <div class="text-slate-600 leading-relaxed">
+                    ส่งรหัส OTP สำหรับบัญชี <strong class="text-slate-900">${escapeHtml(targetUser.name)}</strong> (${escapeHtml(verifyValue)}) เรียบร้อยแล้ว
+                  </div>
+                  <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-center space-y-1">
+                    <div class="text-[11px] font-semibold">${sentTg ? 'ส่งเข้า Telegram แล้ว • รหัส OTP จำลองสำหรับทดสอบ:' : 'โหมดทดสอบบน GitHub Pages (รหัส OTP ของคุณคือ)'}</div>
+                    <div class="font-mono text-2xl font-bold tracking-[0.25em] text-amber-800 select-all">${currentOtp}</div>
+                    <div id="fp-timer" class="text-[11px] text-amber-700">หมดอายุใน 03:00</div>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">กรอกรหัส OTP 6 หลัก</label>
+                    <input id="fp-otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000"
+                      class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-center font-mono text-lg tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-sky-400/40" />
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <button type="button" id="fp-back-1" class="text-slate-500 hover:text-slate-700 font-medium hover:underline">← เปลี่ยนช่องทาง</button>
+                    <button type="button" id="fp-resend" class="text-sky-600 hover:text-sky-700 font-semibold hover:underline">ส่งรหัส OTP ใหม่</button>
+                  </div>
+                  <div id="fp-err" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></div>
+                </div>
+              `,
+              footerHtml: `
+                <button type="button" id="fp-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium">ยกเลิก</button>
+                <button type="button" id="fp-verify-otp" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">ยืนยัน OTP</button>
+              `,
+              onMount: (mb, mf) => {
+                const timerEl = mb.querySelector('#fp-timer');
+                const errEl = mb.querySelector('#fp-err');
+                const otpInp = mb.querySelector('#fp-otp-input');
+                const tick = () => {
+                  const left = Math.max(0, Math.floor((otpExpireAt - Date.now()) / 1000));
+                  const mm = String(Math.floor(left / 60)).padStart(2, '0');
+                  const ss = String(left % 60).padStart(2, '0');
+                  if (timerEl) timerEl.textContent = left > 0 ? `หมดอายุใน ${mm}:${ss}` : 'รหัส OTP หมดอายุแล้ว กรุณากดส่งรหัสใหม่';
+                  if (left <= 0) clearTimer();
+                };
+                tick();
+                countdownTimer = setInterval(tick, 1000);
+                setTimeout(() => otpInp && otpInp.focus(), 100);
+                mb.querySelector('#fp-back-1').addEventListener('click', () => { step = 1; renderStep(); });
+                mb.querySelector('#fp-resend').addEventListener('click', () => {
+                  currentOtp = genOtp();
+                  otpExpireAt = Date.now() + 3 * 60 * 1000;
+                  otpAttempts = 0;
+                  showToast('สร้างรหัส OTP ใหม่เรียบร้อยแล้ว', 'info');
+                  renderStep();
+                });
+                mf.querySelector('#fp-cancel').addEventListener('click', () => { clearTimer(); closeModal(); });
+                mf.querySelector('#fp-verify-otp').addEventListener('click', () => {
+                  if (Date.now() > otpExpireAt) {
+                    errEl.textContent = 'รหัส OTP หมดอายุแล้ว กรุณากดส่งรหัสใหม่';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  if (otpInp.value.trim() !== currentOtp) {
+                    otpAttempts++;
+                    if (otpAttempts >= 5) {
+                      clearTimer();
+                      recordSecurityEvent('otp_fail', `กรอก OTP ผิดเกิน 5 ครั้ง (${targetUser.email || targetUser.id})`);
+                      errEl.textContent = 'กรอก OTP ผิดเกิน 5 ครั้ง กรุณาขอรหัสใหม่';
+                      currentOtp = '';
+                    } else {
+                      errEl.textContent = `รหัส OTP ไม่ถูกต้อง (เหลือโอกาส ${5 - otpAttempts} ครั้ง)`;
+                    }
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  clearTimer();
+                  step = 3;
+                  renderStep();
+                });
+              }
+            });
+          } else if (step === 3) {
+            openModal({
+              title: 'ตั้งรหัสผ่านใหม่',
+              size: 'max-w-md',
+              bodyHtml: `
+                <div class="space-y-3 text-xs">
+                  <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                    ยืนยัน OTP สำเร็จสำหรับบัญชี ${escapeHtml(targetUser.name)}
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+                    <input id="fp-new-pw" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่อีกครั้ง</label>
+                    <input id="fp-confirm-pw" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div id="fp-err" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></div>
+                </div>
+              `,
+              footerHtml: `
+                <button type="button" id="fp-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium">ยกเลิก</button>
+                <button type="button" id="fp-save-pw" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">บันทึกรหัสผ่านใหม่</button>
+              `,
+              onMount: (mb, mf) => {
+                const errEl = mb.querySelector('#fp-err');
+                mf.querySelector('#fp-cancel').addEventListener('click', () => { clearTimer(); closeModal(); });
+                mf.querySelector('#fp-save-pw').addEventListener('click', () => {
+                  const np = mb.querySelector('#fp-new-pw').value;
+                  const cp = mb.querySelector('#fp-confirm-pw').value;
+                  if (np.length < 6) {
+                    errEl.textContent = 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  if (np !== cp) {
+                    errEl.textContent = 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน';
+                    errEl.classList.remove('hidden');
+                    return;
+                  }
+                  targetUser.password = np;
+                  targetUser.passwordChangedAt = new Date().toISOString();
+                  logAction(targetUser.name, `ตั้งรหัสผ่านใหม่สำเร็จผ่าน OTP (${verifyChannel === 'email' ? 'อีเมล' : 'เบอร์โทร'})`, targetUser.id, 'password');
+                  pushNotification({
+                    title: 'เปลี่ยนรหัสผ่านสำเร็จ',
+                    message: `บัญชี ${targetUser.name} ได้ตั้งรหัสผ่านใหม่ผ่านการยืนยัน OTP แล้ว`,
+                    type: 'info',
+                    targetUserIds: [targetUser.id]
+                  });
+                  const idEl = document.getElementById('login-identifier');
+                  if (idEl && targetUser.email) idEl.value = targetUser.email;
+                  closeModal();
+                  showToast('ตั้งรหัสผ่านใหม่สำเร็จแล้ว สามารถเข้าสู่ระบบได้เลยครับ', 'success');
+                });
+              }
+            });
+          }
+        };
+
+        renderStep();
+      }
+
       function openFaqModal() {
         const faqs = [
           ['จองคิวได้วันและเวลาไหนบ้าง?', 'จองได้เฉพาะวันทำงานราชการ (จันทร์–ศุกร์) เวลา 08:30–12:00 น. และ 13:00–16:30 น. ยกเว้นเวลาพักเที่ยง 12:00–13:00 น. และวันเสาร์–อาทิตย์'],
@@ -1809,7 +2416,7 @@
               });
               closeModal();
               showToast(`เลื่อนคิว ${b.refCode} เรียบร้อยแล้ว`, 'success');
-              if (currentView === 'lookup') renderLookupResults();
+              if (currentView === 'track') renderTrackResults(document.getElementById('track-query') ? document.getElementById('track-query').value.trim() : '');
               else if (currentView === 'professor') renderProfessorPortal();
               else if (currentView === 'admin') renderAdminView();
             });
@@ -2001,7 +2608,7 @@
         if (!el) {
           el = document.createElement('div');
           el.id = 'floating-gov-clock';
-          el.className = 'hidden sm:flex fixed bottom-5 left-5 z-30 items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-700 pointer-events-none';
+          el.className = 'hidden lg:flex fixed bottom-4 left-4 z-20 items-center gap-2 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-700 pointer-events-none';
           document.body.appendChild(el);
         }
         const now = new Date();
@@ -2929,15 +3536,35 @@
         const vk = viewerKey();
         const unread = myNotifs.filter(n => !(n.readBy || []).includes(vk)).length;
 
+        const prevUnread = typeof window.__tsuPrevUnreadCount === 'number' ? window.__tsuPrevUnreadCount : unread;
         const badge = document.getElementById('notif-badge');
+        const bellBtn = document.getElementById('notif-bell-btn');
+        const allowMotion = !document.body.classList.contains('ui-no-motion');
         if (badge) {
           if (unread > 0) {
-            badge.textContent = unread > 99 ? '99+' : String(unread);
+            const label = unread > 99 ? '99+' : String(unread);
             badge.classList.remove('hidden');
+            if (unread !== prevUnread && allowMotion) {
+              badge.innerHTML = `<span class="tsu-num-roll">${label}</span>`;
+              badge.classList.remove('tsu-badge-bump');
+              void badge.offsetWidth;
+              badge.classList.add('tsu-badge-bump');
+              if (unread > prevUnread && bellBtn) {
+                const icon = bellBtn.querySelector('svg') || bellBtn.querySelector('i');
+                if (icon) {
+                  icon.classList.remove('tsu-bell-swing');
+                  void icon.offsetWidth;
+                  icon.classList.add('tsu-bell-swing');
+                }
+              }
+            } else {
+              badge.textContent = label;
+            }
           } else {
             badge.classList.add('hidden');
           }
         }
+        window.__tsuPrevUnreadCount = unread;
 
         const pendingCount = state.bookings.filter(b => b.status === 'pending').length;
         const admPill = document.getElementById('admin-pending-pill');
@@ -2953,6 +3580,9 @@
         updateCloudSyncBadge();
         const listEl = document.getElementById('notif-list');
         if (!listEl) return;
+        const topNotifId = myNotifs.length ? (myNotifs[0].id || '') : '';
+        const isNewTopNotif = Boolean(window.__tsuPrevTopNotifId !== undefined && topNotifId && topNotifId !== window.__tsuPrevTopNotifId);
+        window.__tsuPrevTopNotifId = topNotifId;
 
         if (myNotifs.length === 0) {
           listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">
@@ -3023,6 +3653,11 @@
             showToast('ลบการแจ้งเตือนแล้ว', 'info');
           });
         });
+        if (isNewTopNotif && allowMotion && listEl.firstElementChild) {
+          listEl.firstElementChild.classList.remove('tsu-notif-slide-in');
+          void listEl.firstElementChild.offsetWidth;
+          listEl.firstElementChild.classList.add('tsu-notif-slide-in');
+        }
         listEl.querySelectorAll('[data-notif-item]').forEach(row => {
           row.addEventListener('click', () => {
             const n = state.notifications.find(x => x.id === row.dataset.notifItem);
@@ -3055,28 +3690,65 @@
         refreshCurrentView();
       }
 
+      let __tsuUndoTimer = null;
+      function showUndoToast(label, onUndo) {
+        let el = document.getElementById('tsu-undo-toast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'tsu-undo-toast';
+          document.body.appendChild(el);
+        }
+        if (__tsuUndoTimer) { clearTimeout(__tsuUndoTimer); __tsuUndoTimer = null; }
+        el.innerHTML = `
+          <div class="px-4 py-3 flex items-center justify-between gap-4 text-xs">
+            <span class="font-medium truncate">${escapeHtml(label)}</span>
+            <button type="button" id="tsu-undo-btn" class="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-400 text-white font-bold shrink-0 transition">เลิกทำ</button>
+          </div>
+          <div class="tsu-undo-progress"></div>
+        `;
+        void el.offsetWidth;
+        el.classList.add('is-open');
+        const undoBtn = el.querySelector('#tsu-undo-btn');
+        if (undoBtn) {
+          undoBtn.addEventListener('click', () => {
+            if (__tsuUndoTimer) { clearTimeout(__tsuUndoTimer); __tsuUndoTimer = null; }
+            el.classList.remove('is-open');
+            if (typeof onUndo === 'function') onUndo();
+          });
+        }
+        __tsuUndoTimer = setTimeout(() => {
+          el.classList.remove('is-open');
+        }, 5000);
+      }
+
       function deleteBookingWithConfirm(bookingId) {
-        const bk = state.bookings.find(x => x.id === bookingId);
-        if (!bk) return;
-        confirmDialog({
-          title: 'ยืนยันการลบคิวถาวร',
-          message: `ต้องการลบการจอง ${bk.refCode} (${bk.studentName}) ออกจากระบบถาวรหรือไม่?`,
-          confirmText: 'ลบคิวนี้',
-          danger: true,
-          onConfirm: () => {
-            state.bookings = state.bookings.filter(x => x.id !== bk.id);
-            const actorName = currentUser ? currentUser.name : 'ผู้ดูแลระบบ';
-            logAction(actorName, `ลบการจอง ${bk.refCode}`);
-            pushNotification({
-              title: `ลบคิว ${bk.refCode} แล้ว`,
-              message: `รายการจองของ ${bk.studentName} ถูกลบโดย ${actorName}`,
-              type: 'booking_deleted',
-              targetRoles: ['admin'],
-              targetUserIds: [bk.userId].filter(Boolean)
-            });
+        const origIdx = state.bookings.findIndex(x => x.id === bookingId);
+        if (origIdx === -1) return;
+        const bk = state.bookings[origIdx];
+        const snapshot = JSON.parse(JSON.stringify(bk));
+        const rowBtn = document.querySelector(`[data-del-bk="${bookingId}"], [data-dash-del="${bookingId}"], [data-prof-del="${bookingId}"]`);
+        const rowEl = rowBtn ? rowBtn.closest('tr, .glass-card, .p-4, .py-3') : null;
+        const commitDelete = () => {
+          state.bookings = state.bookings.filter(x => x.id !== bk.id);
+          const actorName = currentUser ? currentUser.name : 'ผู้ดูแลระบบ';
+          logAction(actorName, `ลบการจอง ${bk.refCode}`, currentUser ? currentUser.id : null, 'booking');
+          saveState();
+          refreshCurrentView();
+          showUndoToast(`ลบแล้ว • ${bk.refCode}`, () => {
+            const insertAt = Math.min(origIdx, state.bookings.length);
+            state.bookings.splice(insertAt, 0, snapshot);
+            logAction(actorName, `เลิกทำ (กู้คืน) การจอง ${bk.refCode}`, currentUser ? currentUser.id : null, 'booking');
+            saveState();
             refreshCurrentView();
-          }
-        });
+            showToast(`กู้คืน ${bk.refCode} กลับมาที่เดิมแล้ว`, 'success');
+          });
+        };
+        if (rowEl && !document.body.classList.contains('ui-no-motion')) {
+          rowEl.classList.add('tsu-row-slide-out');
+          setTimeout(commitDelete, 290);
+        } else {
+          commitDelete();
+        }
       }
 
       function refreshCurrentView() {
@@ -3471,8 +4143,8 @@
         document.getElementById('notif-panel').classList.add('hidden');
         renderChrome();
 
-        if (view === 'booking') renderBookingView();
-        else if (view === 'track') renderTrackResults(document.getElementById('track-query').value.trim());
+        if (view === 'booking') window.showSkeletonThenRender('professor-grid', 3, () => renderBookingView(), 300);
+        else if (view === 'track') window.showSkeletonThenRender('track-results', 3, () => renderTrackResults(document.getElementById('track-query').value.trim()), 320);
         else if (view === 'professor') renderProfessorPortal();
         else if (view === 'admin') renderAdminView();
         else if (view === 'login') renderLoginView();
@@ -7762,7 +8434,7 @@
         }, {});
 
         container.innerHTML = `
-          <div class="space-y-4">
+          <div class="space-y-4 pb-20">
             <div class="rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-lg">
               <div class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -8583,6 +9255,287 @@
         if (faqBtn) faqBtn.addEventListener('click', openFaqModal);
         const pdpaBtn = document.getElementById('open-pdpa-btn');
         if (pdpaBtn) pdpaBtn.addEventListener('click', openPdpaModal);
+        // Skeleton Loading Helper (circle avatar + 2 lines) & staggered row reveal
+        window.buildSkeletonRowsHtml = (count = 3) => {
+          return Array.from({ length: count }).map(() => `
+            <div class="tsu-skel-card" aria-hidden="true">
+              <div class="tsu-skel-avatar"></div>
+              <div class="flex-1 space-y-2.5 min-w-0">
+                <div class="tsu-skel-line" style="width: 58%"></div>
+                <div class="tsu-skel-line" style="width: 84%"></div>
+              </div>
+            </div>
+          `).join('');
+        };
+        window.staggerRevealChildren = (container) => {
+          if (!container) return;
+          Array.from(container.children).forEach((el, idx) => {
+            el.classList.remove('tsu-row-reveal');
+            el.style.setProperty('--tsu-delay', `${Math.min(idx, 10) * 60}ms`);
+            void el.offsetWidth;
+            el.classList.add('tsu-row-reveal');
+          });
+        };
+        window.showSkeletonThenRender = (containerId, rowCount, renderFn, delayMs = 340) => {
+          const el = document.getElementById(containerId);
+          if (!el || document.body.classList.contains('ui-no-motion')) {
+            renderFn();
+            return;
+          }
+          el.innerHTML = window.buildSkeletonRowsHtml(rowCount);
+          setTimeout(() => {
+            renderFn();
+            window.staggerRevealChildren(document.getElementById(containerId));
+          }, delayMs);
+        };
+                // Loading Button Morph: shrink to spinner circle -> green check circle -> expand 'ส่งแล้ว'
+        window.playLoadingButton = (btn, opts = {}) => {
+          if (!btn || btn.dataset.tsuLoading === '1') return;
+          const doneLabel = opts.doneLabel || 'ส่งแล้ว';
+          const spinMs = opts.spinMs || 650;
+          const checkMs = opts.checkMs || 550;
+          const restoreMs = opts.restoreMs || 1800;
+
+          const origHtml = btn.innerHTML;
+          const origWidth = btn.getBoundingClientRect().width;
+          btn.dataset.tsuLoading = '1';
+          btn.disabled = true;
+          btn.classList.add('tsu-load-btn');
+          if (origWidth > 42) btn.style.width = `${origWidth}px`;
+          void btn.offsetWidth;
+
+          // Step 1: Circle + spinner
+          btn.classList.add('is-loading');
+          btn.style.width = '42px';
+          btn.innerHTML = '<span class="tsu-btn-spinner" aria-hidden="true"></span>';
+
+          // Step 2: Green circle + bouncing checkmark
+          setTimeout(() => {
+            btn.classList.remove('is-loading');
+            btn.classList.add('is-success');
+            btn.innerHTML = '<span class="tsu-btn-check" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>';
+
+            // Step 3: Expand back with 'ส่งแล้ว'
+            setTimeout(() => {
+              btn.classList.remove('is-success');
+              btn.classList.add('is-done');
+              btn.style.width = origWidth > 96 ? `${origWidth}px` : '108px';
+              btn.innerHTML = `<span class="tsu-btn-check inline-flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span><span>${doneLabel}</span>`;
+
+              // Step 4: Restore original button so it can be reused cleanly
+              setTimeout(() => {
+                btn.classList.remove('is-done');
+                btn.style.width = '';
+                btn.innerHTML = origHtml;
+                btn.disabled = false;
+                delete btn.dataset.tsuLoading;
+                refreshIcons();
+              }, restoreMs);
+            }, checkMs);
+          }, spinMs);
+        };
+
+        document.addEventListener('submit', (e) => {
+          const form = e.target;
+          if (!form || form.tagName !== 'FORM') return;
+          if (form.id === 'login-form' || form.id === 'dev-cmd-form') return;
+          if (typeof form.checkValidity === 'function' && !form.checkValidity()) return;
+          const btn = form.querySelector('button[type="submit"]');
+          if (!btn || btn.disabled) return;
+          const label = (btn.textContent || '').trim();
+          if (/ส่ง|ยืนยัน|บันทึก/.test(label)) {
+            setTimeout(() => {
+              if (document.body.contains(btn)) window.playLoadingButton(btn, { doneLabel: 'ส่งแล้ว' });
+            }, 0);
+          }
+        });
+                // Global Inline Email Validation (live while typing)
+        const explainEmailError = (raw) => {
+          const v = String(raw || '');
+          if (!v) return '';
+          if (/\s/.test(v)) return 'อีเมลต้องไม่มีช่องว่าง';
+          const parts = v.split('@');
+          if (parts.length === 1) return 'ต้องมีเครื่องหมาย @ ในอีเมล เช่น name@tsu.ac.th';
+          if (parts.length > 2) return 'ต้องมีเครื่องหมาย @ เพียงตัวเดียว';
+          const [local, domain] = parts;
+          if (!local) return 'กรุณากรอกชื่อผู้ใช้ก่อนเครื่องหมาย @';
+          if (!domain) return 'กรุณากรอกโดเมนหลัง @ เช่น tsu.ac.th';
+          if (!domain.includes('.')) return 'โดเมนต้องมีจุด (.) เช่น .ac.th หรือ .com';
+          if (domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) return 'ตำแหน่งจุด (.) ในโดเมนยังไม่ถูกต้อง';
+          const tld = domain.split('.').pop() || '';
+          if (tld.length < 2) return 'นามสกุลโดเมนต้องมีอย่างน้อย 2 ตัวอักษร เช่น .th หรือ .com';
+          if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(v)) return 'รูปแบบอีเมลยังไม่ถูกต้อง';
+          return '';
+        };
+        const ensureEmailUi = (input) => {
+          let wrap = input.parentElement;
+          if (!wrap || !wrap.classList.contains('tsu-email-wrap')) {
+            wrap = document.createElement('span');
+            wrap.className = 'tsu-email-wrap';
+            input.parentNode.insertBefore(wrap, input);
+            wrap.appendChild(input);
+          }
+          let check = wrap.querySelector('.tsu-email-check');
+          if (!check) {
+            check = document.createElement('span');
+            check.className = 'tsu-email-check';
+            check.setAttribute('aria-hidden', 'true');
+            check.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+            wrap.appendChild(check);
+          }
+          let msg = wrap.nextElementSibling;
+          if (!msg || !msg.classList.contains('tsu-email-msg')) {
+            msg = document.createElement('span');
+            msg.className = 'tsu-email-msg hidden';
+            wrap.parentNode.insertBefore(msg, wrap.nextSibling);
+          }
+          return { check, msg };
+        };
+        const applyEmailValidation = (input, forceShake) => {
+          const { check, msg } = ensureEmailUi(input);
+          const val = input.value;
+          const prevStatus = input.dataset.tsuEmailState || 'empty';
+          if (!val.trim()) {
+            input.classList.remove('tsu-email-valid', 'tsu-email-invalid', 'tsu-shake-once');
+            check.classList.remove('tsu-pop-in');
+            msg.textContent = '';
+            msg.classList.add('hidden');
+            input.dataset.tsuEmailState = 'empty';
+            return;
+          }
+          const err = explainEmailError(val.trim());
+          if (err) {
+            input.classList.remove('tsu-email-valid');
+            input.classList.add('tsu-email-invalid');
+            check.classList.remove('tsu-pop-in');
+            msg.textContent = err;
+            msg.classList.remove('hidden');
+            if (forceShake || prevStatus !== 'invalid') {
+              input.classList.remove('tsu-shake-once');
+              void input.offsetWidth;
+              input.classList.add('tsu-shake-once');
+            }
+            input.dataset.tsuEmailState = 'invalid';
+          } else {
+            input.classList.remove('tsu-email-invalid', 'tsu-shake-once');
+            input.classList.add('tsu-email-valid');
+            msg.textContent = '';
+            msg.classList.add('hidden');
+            if (prevStatus !== 'valid') {
+              check.classList.remove('tsu-pop-in');
+              void check.offsetWidth;
+              check.classList.add('tsu-pop-in');
+            }
+            input.dataset.tsuEmailState = 'valid';
+          }
+        };
+        document.addEventListener('input', (e) => {
+          const el = e.target;
+          if (el && el.tagName === 'INPUT' && el.type === 'email') applyEmailValidation(el, false);
+        });
+        document.addEventListener('blur', (e) => {
+          const el = e.target;
+          if (el && el.tagName === 'INPUT' && el.type === 'email' && el.value.trim()) applyEmailValidation(el, true);
+        }, true);
+                // Pull to Refresh for list views (booking, track, professor, admin)
+        (() => {
+          let ptrEl = document.getElementById('tsu-ptr-indicator');
+          if (!ptrEl) {
+            ptrEl = document.createElement('div');
+            ptrEl.id = 'tsu-ptr-indicator';
+            ptrEl.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>';
+            document.body.appendChild(ptrEl);
+          }
+          let startY = 0;
+          let pullDist = 0;
+          let pulling = false;
+          let busy = false;
+          const threshold = 64;
+          const iconSvg = ptrEl.querySelector('svg');
+
+          document.addEventListener('touchstart', (e) => {
+            if (busy || window.scrollY > 2) return;
+            if (!['booking', 'track', 'professor', 'admin'].includes(currentView)) return;
+            startY = e.touches[0].clientY;
+            pulling = true;
+            pullDist = 0;
+          }, { passive: true });
+
+          document.addEventListener('touchmove', (e) => {
+            if (!pulling || busy) return;
+            const dy = e.touches[0].clientY - startY;
+            if (dy <= 0) return;
+            pullDist = Math.min(dy * 0.65, 96);
+            ptrEl.style.opacity = String(Math.min(pullDist / 45, 1));
+            ptrEl.style.transform = `translateX(-50%) translateY(${pullDist - 26}px)`;
+            if (iconSvg) iconSvg.style.transform = `rotate(${pullDist * 4}deg)`;
+          }, { passive: true });
+
+          document.addEventListener('touchend', async () => {
+            if (!pulling) return;
+            pulling = false;
+            if (pullDist >= threshold && !busy) {
+              busy = true;
+              ptrEl.classList.add('is-refreshing');
+              ptrEl.style.transform = 'translateX(-50%) translateY(18px)';
+              ptrEl.style.opacity = '1';
+              try {
+                if (state.settings.cloudEnabled && getCleanCloudBaseUrl() && typeof pullStateFromCloud === 'function') {
+                  await pullStateFromCloud(false);
+                } else {
+                  await new Promise(r => setTimeout(r, 480));
+                }
+              } catch (e) {}
+              refreshCurrentView();
+              const topCard = document.querySelector('#track-results > :first-child, #professor-grid > :first-child, #prof-tab-panel .glass-card, #admin-panel .glass-card');
+              if (topCard) {
+                topCard.classList.remove('tsu-new-orange-highlight');
+                void topCard.offsetWidth;
+                topCard.classList.add('tsu-new-orange-highlight');
+              }
+              ptrEl.classList.remove('is-refreshing');
+              ptrEl.style.opacity = '0';
+              ptrEl.style.transform = 'translateX(-50%) translateY(-56px)';
+              showToast('อัปเดตรายการล่าสุดเรียบร้อยแล้ว', 'info');
+              busy = false;
+            } else {
+              ptrEl.style.opacity = '0';
+              ptrEl.style.transform = 'translateX(-50%) translateY(-56px)';
+            }
+            pullDist = 0;
+          }, { passive: true });
+        })();
+                // Delegated Press Feedback & Ripple for all primary buttons
+        const PRIMARY_BTN_SEL = 'button[type="submit"], [data-book-prof], [data-quick-cmd], #live-chat-fab, button.bg-sky-600, button.bg-emerald-600, button.bg-rose-600, button.bg-amber-500, button.bg-orange-500, button.bg-slate-800, button.bg-slate-900, a.bg-sky-600';
+        document.addEventListener('pointerdown', (e) => {
+          const btn = e.target && e.target.closest ? e.target.closest(PRIMARY_BTN_SEL) : null;
+          if (!btn || btn.disabled) return;
+          btn.classList.add('tsu-ripple-host', 'tsu-pressing');
+          const release = () => btn.classList.remove('tsu-pressing');
+          btn.addEventListener('pointerup', release, { once: true });
+          btn.addEventListener('pointerleave', release, { once: true });
+          btn.addEventListener('pointercancel', release, { once: true });
+          setTimeout(release, 180);
+
+          if (document.body.classList.contains('ui-no-motion')) return;
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+          const rect = btn.getBoundingClientRect();
+          const maxDim = Math.max(rect.width, rect.height);
+          const size = Math.max(maxDim * 2.1, 48);
+          const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
+          const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
+          const wave = document.createElement('span');
+          wave.className = 'tsu-ripple-wave';
+          wave.style.width = `${size}px`;
+          wave.style.height = `${size}px`;
+          wave.style.left = `${x}px`;
+          wave.style.top = `${y}px`;
+          btn.appendChild(wave);
+          setTimeout(() => { if (wave.parentNode) wave.remove(); }, 620);
+        }, { passive: true });
+                const forgotBtn = document.getElementById('forgot-pw-btn');
+        if (forgotBtn) forgotBtn.addEventListener('click', openForgotPasswordModal);
       });
     })();
   </script>
