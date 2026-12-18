@@ -647,6 +647,10 @@
               <i data-lucide="database" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Cloud Sync &amp; สำรอง</span>
             </button>
+            <button type="button" data-admin-tab="security" class="admin-tab-btn px-3 py-2.5 rounded-xl text-sm text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 text-emerald-600"></i>
+              <span class="truncate">ความปลอดภัย &amp; ปลั๊กอิน</span>
+            </button>
             <button type="button" data-admin-tab="dev" class="admin-tab-btn px-3 py-2.5 rounded-xl text-sm text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition">
               <i data-lucide="terminal" class="w-4 h-4 shrink-0 text-orange-500"></i>
               <span class="truncate flex-1 font-semibold">DEV &amp; คู่มือระบบ</span>
@@ -731,6 +735,14 @@
                   <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
               </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label for="login-remember" class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
+                <input id="login-remember" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                <span>จดจำบัญชีผู้ใช้</span>
+              </label>
+              <button type="button" id="login-forget-btn" class="hidden text-sky-600 hover:text-sky-700 font-medium hover:underline">ล้างบัญชีที่จำไว้</button>
             </div>
 
             <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
@@ -1259,6 +1271,7 @@
 
       const STORAGE_KEY = 'tsu_booking_state_v3';
       const SESSION_KEY = 'tsu_booking_session_v3';
+      const REMEMBER_ID_KEY = 'tsu_booking_remember_id_v1';
       const DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
       const DAY_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
       const GOV_DAYS = [1, 2, 3, 4, 5]; // จันทร์ - ศุกร์ เท่านั้น
@@ -1512,6 +1525,235 @@
         tone: 'chime',
         volume: 0.65
       };
+      const DEFAULT_SECURITY_SETTINGS = {
+        xssSanitize: true,
+        bruteForceGuard: true,
+        maxLoginAttempts: 5,
+        lockoutSeconds: 60,
+        bookingCooldownSec: 5,
+        chatAntiSpam: true,
+        chatMinIntervalSec: 2,
+        idleTimeoutMin: 0
+      };
+      const DEFAULT_PLUGIN_SETTINGS = {
+        calendarIcs: true,
+        qrPass: true,
+        confetti: true,
+        liveGovClock: true
+      };
+
+      function getSecurityConfig() {
+        return { ...DEFAULT_SECURITY_SETTINGS, ...((typeof state !== 'undefined' && state.settings && state.settings.security) || {}) };
+      }
+      function getPluginConfig() {
+        return { ...DEFAULT_PLUGIN_SETTINGS, ...((typeof state !== 'undefined' && state.settings && state.settings.plugins) || {}) };
+      }
+      function sanitizeUserInput(str) {
+        const s = String(str ?? '');
+        if (!getSecurityConfig().xssSanitize) return s;
+        return s
+          .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+          .replace(/\son\w+\s*=\s*(['"]).*?/gi, '')
+          .replace(/javascript\s*:/gi, '');
+      }
+      function recordSecurityEvent(type, detail) {
+        try {
+          if (typeof state === 'undefined' || !state) return;
+          if (!Array.isArray(state.securityEvents)) state.securityEvents = [];
+          state.securityEvents.unshift({
+            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: String(type || 'guard'),
+            detail: String(detail || ''),
+            ts: new Date().toISOString()
+          });
+          if (state.securityEvents.length > 200) state.securityEvents = state.securityEvents.slice(0, 200);
+          saveState();
+        } catch (e) {}
+      }
+      function formatIcsDateTime(dateStr, timeStr) {
+        const d = String(dateStr || '').replace(/-/g, '');
+        const t = String(timeStr || '09:00').replace(/:/g, '') + '00';
+        return `${d}T${t}`;
+      }
+      function downloadBookingICS(booking) {
+        if (!booking) return;
+        const prof = getProfessor(booking.professorId);
+        const dtStart = formatIcsDateTime(booking.date, booking.startTime);
+        const dtEnd = formatIcsDateTime(booking.date, booking.endTime);
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const title = `นัดพบอาจารย์: ${getProfessorFullName(prof)} (${booking.refCode})`;
+        const loc = booking.mode === 'online' ? (prof && prof.onlineLink ? prof.onlineLink : 'ออนไลน์') : (prof && prof.room ? prof.room : 'มหาวิทยาลัยทักษิณ วิทยาเขตสงขลา');
+        const desc = `รหัสการจอง: ${booking.refCode}\nคิว: ${booking.queueNo}\nผู้จอง: ${booking.studentName || '-'}\nรูปแบบ: ${booking.mode === 'online' ? 'ออนไลน์' : 'ห้องทำงาน'}`;
+        const ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//TSU-Booking//HRM//TH',
+          'CALSCALE:GREGORIAN',
+          'BEGIN:VEVENT',
+          `UID:${booking.id || booking.refCode}@tsu-booking`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;TZID=Asia/Bangkok:${dtStart}`,
+          `DTEND;TZID=Asia/Bangkok:${dtEnd}`,
+          `SUMMARY:${title}`,
+          `LOCATION:${loc}`,
+          `DESCRIPTION:${desc}`,
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `tsu-booking-${booking.refCode || 'event'}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('ดาวน์โหลดไฟล์ปฏิทิน .ics เรียบร้อยแล้ว', 'success');
+      }
+      function buildQrPassSvg(code) {
+        const seed = String(code || 'TSU');
+        let h = 2166136261;
+        for (let i = 0; i < seed.length; i++) {
+          h ^= seed.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        const cells = 15;
+        const size = 10;
+        let rects = '';
+        const isFinder = (r, c) =>
+          (r < 5 && c < 5) || (r < 5 && c >= cells - 5) || (r >= cells - 5 && c < 5);
+        for (let r = 0; r < cells; r++) {
+          for (let c = 0; c < cells; c++) {
+            let on = false;
+            if (isFinder(r, c)) {
+              const lr = r >= cells - 5 ? r - (cells - 5) : r;
+              const lc = c >= cells - 5 ? c - (cells - 5) : c;
+              on = lr === 0 || lr === 4 || lc === 0 || lc === 4 || (lr === 2 && lc === 2);
+            } else {
+              const v = Math.imul(h ^ (r * 31 + c * 17), 2246822519);
+              on = (v >>> 0) % 2 === 0;
+            }
+            if (on) rects += `<rect x="${(c + 1) * size}" y="${(r + 1) * size}" width="${size}" height="${size}" rx="1.5" fill="#0f172a"/>`;
+          }
+        }
+        const total = (cells + 2) * size;
+        return `<svg viewBox="0 0 ${total} ${total}" class="w-40 h-40 mx-auto rounded-xl border border-slate-200 bg-white p-1" role="img" aria-label="QR Check-in Pass">${rects}</svg>`;
+      }
+      function openBookingPassModal(booking) {
+        if (!booking) return;
+        const prof = getProfessor(booking.professorId);
+        const plugins = getPluginConfig();
+        openModal({
+          title: `บัตรคิวดิจิทัล • ${booking.refCode}`,
+          size: 'max-w-sm',
+          bodyHtml: `
+            <div class="text-center space-y-3 text-xs">
+              <div class="rounded-2xl bg-gradient-to-br from-sky-50 to-slate-50 border border-sky-200 p-4 space-y-3">
+                <div class="text-[11px] font-bold text-sky-700 tracking-wide">TSU-BOOKING CHECK-IN PASS</div>
+                ${buildQrPassSvg(booking.refCode + '-' + booking.queueNo)}
+                <div class="font-mono font-bold text-lg text-slate-900">${escapeHtml(booking.refCode)}</div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">
+                  <span>คิว ${escapeHtml(booking.queueNo)}</span>
+                  <span>•</span>
+                  <span>${escapeHtml(formatThaiDate(booking.date))} ${escapeHtml(booking.startTime)}</span>
+                </div>
+                <div class="text-slate-600">${escapeHtml(getProfessorFullName(prof))}</div>
+              </div>
+              <p class="text-[11px] text-slate-400">แสดงบัตรนี้หรือแจ้งรหัสการจองเมื่อเข้าพบอาจารย์</p>
+            </div>
+          `,
+          footerHtml: `
+            ${plugins.calendarIcs ? `<button type="button" id="pass-ics-btn" class="px-3.5 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold">เพิ่มลงปฏิทิน (.ics)</button>` : ''}
+            <button type="button" id="pass-print-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold">พิมพ์</button>
+            <button type="button" id="pass-close-btn" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">ปิด</button>
+          `,
+          onMount: (mb, mf) => {
+            const icsB = mf.querySelector('#pass-ics-btn');
+            if (icsB) icsB.addEventListener('click', () => downloadBookingICS(booking));
+            const prB = mf.querySelector('#pass-print-btn');
+            if (prB) prB.addEventListener('click', () => window.print());
+            mf.querySelector('#pass-close-btn').addEventListener('click', closeModal);
+          }
+        });
+      }
+      function launchConfetti() {
+        try {
+          if (!getPluginConfig().confetti) return;
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const canvas = document.createElement('canvas');
+          canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+          document.body.appendChild(canvas);
+          const ctx = canvas.getContext('2d');
+          const colors = ['#0284c7', '#38bdf8', '#f97316', '#10b981', '#eab308'];
+          const pieces = Array.from({ length: 70 }, () => ({
+            x: Math.random() * canvas.width,
+            y: -20 - Math.random() * 140,
+            r: 4 + Math.random() * 5,
+            vx: -2 + Math.random() * 4,
+            vy: 3 + Math.random() * 4,
+            c: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI * 2
+          }));
+          let frames = 0;
+          const tick = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+              p.x += p.vx;
+              p.y += p.vy;
+              p.rot += 0.1;
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rot);
+              ctx.fillStyle = p.c;
+              ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.65);
+              ctx.restore();
+            });
+            frames++;
+            if (frames < 95) requestAnimationFrame(tick);
+            else canvas.remove();
+          };
+          requestAnimationFrame(tick);
+        } catch (e) {}
+      }
+      function updateGovLiveClock() {
+        let el = document.getElementById('floating-gov-clock');
+        const enabled = getPluginConfig().liveGovClock;
+        if (!enabled) {
+          if (el) el.remove();
+          return;
+        }
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'floating-gov-clock';
+          el.className = 'hidden sm:flex fixed bottom-5 left-5 z-30 items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-700 pointer-events-none';
+          document.body.appendChild(el);
+        }
+        const now = new Date();
+        const day = now.getDay();
+        const mins = now.getHours() * 60 + now.getMinutes();
+        const isGovDay = day >= 1 && day <= 5;
+        const isGovTime = isGovDay && ((mins >= 510 && mins <= 720) || (mins >= 780 && mins <= 990));
+        const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${isGovTime ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+          <span class="font-mono font-semibold text-slate-800">${timeStr}</span>
+          <span class="${isGovTime ? 'text-emerald-700 font-semibold' : 'text-slate-500'}">${isGovTime ? 'ในเวลาราชการ' : 'นอกเวลาราชการ'}</span>`;
+      }
+      let __tsuIdleTimer = null;
+      function resetIdleTimer() {
+        if (__tsuIdleTimer) { clearTimeout(__tsuIdleTimer); __tsuIdleTimer = null; }
+        const mins = Number(getSecurityConfig().idleTimeoutMin || 0);
+        if (!mins || !currentUser) return;
+        __tsuIdleTimer = setTimeout(() => {
+          if (currentUser) {
+            recordSecurityEvent('idle_logout', `ออกจากระบบอัตโนมัติเพราะไม่ใช้งานเกิน ${mins} นาที (${currentUser.email || currentUser.id})`);
+            saveSession(null);
+            setAdminOrigin(null);
+            switchView('login');
+            showToast(`ออกจากระบบอัตโนมัติเนื่องจากไม่มีการใช้งาน ${mins} นาที`, 'warning');
+          }
+        }, mins * 60 * 1000);
+      }
 
       function applyUiTheme() {
         if (typeof state === 'undefined' || !state.settings) return;
@@ -2128,6 +2370,8 @@
         }) : def.professors;
 
         const mergedSettings = { ...def.settings, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) };
+        mergedSettings.security = { ...DEFAULT_SECURITY_SETTINGS, ...((raw.settings && raw.settings.security) || {}) };
+        mergedSettings.plugins = { ...DEFAULT_PLUGIN_SETTINGS, ...((raw.settings && raw.settings.plugins) || {}) };
         if (!mergedSettings.cloudUrl || !String(mergedSettings.cloudUrl).trim()) {
           mergedSettings.cloudUrl = def.settings.cloudUrl;
           mergedSettings.cloudRoom = mergedSettings.cloudRoom || def.settings.cloudRoom;
@@ -2164,7 +2408,7 @@
 
       function loadSession() {
         try {
-          const uidSaved = localStorage.getItem(SESSION_KEY);
+          const uidSaved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
           if (!uidSaved) return null;
           return state.users.find(u => u.id === uidSaved) || null;
         } catch (e) {
@@ -2172,11 +2416,21 @@
         }
       }
 
-      function saveSession(user) {
+      function saveSession(user, remember = true) {
         currentUser = user;
         try {
-          if (user) localStorage.setItem(SESSION_KEY, user.id);
-          else localStorage.removeItem(SESSION_KEY);
+          if (user) {
+            if (remember) {
+              localStorage.setItem(SESSION_KEY, user.id);
+              sessionStorage.removeItem(SESSION_KEY);
+            } else {
+              sessionStorage.setItem(SESSION_KEY, user.id);
+              localStorage.removeItem(SESSION_KEY);
+            }
+          } else {
+            localStorage.removeItem(SESSION_KEY);
+            sessionStorage.removeItem(SESSION_KEY);
+          }
         } catch (e) {}
       }
 
@@ -3072,28 +3326,61 @@
         const err = document.getElementById('login-error');
         if (err) err.classList.add('hidden');
         const idInput = document.getElementById('login-identifier');
-        if (idInput) setTimeout(() => idInput.focus(), 120);
+        const remChk = document.getElementById('login-remember');
+        const forgetBtn = document.getElementById('login-forget-btn');
+        let savedId = '';
+        try { savedId = localStorage.getItem(REMEMBER_ID_KEY) || ''; } catch (e) {}
+        if (idInput && savedId && !idInput.value) {
+          idInput.value = savedId;
+          if (remChk) remChk.checked = true;
+        }
+        if (forgetBtn) forgetBtn.classList.toggle('hidden', !savedId);
+        if (idInput && !idInput.value) setTimeout(() => idInput.focus(), 120);
       }
 
-      function performLogin(identifier, password) {
+      function performLogin(identifier, password, rememberOpt) {
         const err = document.getElementById('login-error');
-        const q = (identifier || '').trim().toLowerCase();
+        const sec = getSecurityConfig();
+        const now = Date.now();
+        if (sec.bruteForceGuard && Number(window.__tsuLoginLockUntil || 0) > now) {
+          const left = Math.ceil((window.__tsuLoginLockUntil - now) / 1000);
+          err.textContent = `ระบบล็อกการเข้าสู่ระบบชั่วคราว กรุณารอ ${left} วินาที`;
+          err.classList.remove('hidden');
+          return;
+        }
+        const q = sanitizeUserInput(identifier || '').trim().toLowerCase();
         const user = state.users.find(u =>
           (u.email || '').toLowerCase() === q || (u.code || '').toLowerCase() === q
         );
         if (!user || user.password !== password) {
-          err.textContent = 'อีเมล/รหัสประจำตัว หรือรหัสผ่านไม่ถูกต้อง';
+          window.__tsuLoginFails = Number(window.__tsuLoginFails || 0) + 1;
+          if (sec.bruteForceGuard && window.__tsuLoginFails >= Number(sec.maxLoginAttempts || 5)) {
+            window.__tsuLoginLockUntil = now + Number(sec.lockoutSeconds || 60) * 1000;
+            window.__tsuLoginFails = 0;
+            recordSecurityEvent('brute_force', `ล็อกหน้าเข้าสู่ระบบ ${sec.lockoutSeconds} วินาที หลังลองผิดเกินกำหนด (${q || '-'})`);
+            err.textContent = `ใส่รหัสผิดเกินกำหนด ระบบล็อกชั่วคราว ${sec.lockoutSeconds} วินาที`;
+          } else {
+            err.textContent = 'อีเมล/รหัสประจำตัว หรือรหัสผ่านไม่ถูกต้อง';
+          }
           err.classList.remove('hidden');
           return;
         }
+        window.__tsuLoginFails = 0;
+        window.__tsuLoginLockUntil = 0;
         if (user.suspended) {
           err.textContent = 'บัญชีนี้ถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ';
           err.classList.remove('hidden');
           return;
         }
         err.classList.add('hidden');
+        const remEl = document.getElementById('login-remember');
+        const remember = typeof rememberOpt === 'boolean' ? rememberOpt : Boolean(remEl && remEl.checked);
+        try {
+          if (remember) localStorage.setItem(REMEMBER_ID_KEY, (identifier || '').trim());
+          else localStorage.removeItem(REMEMBER_ID_KEY);
+        } catch (e) {}
         setAdminOrigin(null);
-        saveSession(user);
+        saveSession(user, remember);
         logAction(user.name, `เข้าสู่ระบบ (${user.email || user.code || ''})`, user.id, 'auth');
         saveState();
         const r = getRole(user.roleId);
@@ -3501,6 +3788,7 @@
               }
               const hpEl = body.querySelector('#bk-hp-website');
               if (hpEl && hpEl.value.trim() !== '') {
+                recordSecurityEvent('honeypot_block', 'สกัดกั้นการส่งคำขอจองจากบอท (Honeypot triggered)');
                 closeModal();
                 return;
               }
@@ -3512,8 +3800,10 @@
               }
               const nowTs = Date.now();
               const lastBkTs = Number(window.__tsuLastBookingTs || 0);
-              if (nowTs - lastBkTs < 5000) {
-                errBox.textContent = 'กรุณารอสักครู่ (อย่างน้อย 5 วินาที) ก่อนส่งรายการจองถัดไป';
+              const cdSec = Math.max(1, Number(getSecurityConfig().bookingCooldownSec || 5));
+              if (nowTs - lastBkTs < cdSec * 1000) {
+                recordSecurityEvent('rate_limit', `จำกัดความถี่การจองคิว (Cooldown ${cdSec}s)`);
+                errBox.textContent = `กรุณารอสักครู่ (อย่างน้อย ${cdSec} วินาที) ก่อนส่งรายการจองถัดไป`;
                 errBox.classList.remove('hidden');
                 return;
               }
@@ -3643,10 +3933,19 @@
           size: 'max-w-md',
           bodyHtml,
           footerHtml: `
-            <button type="button" id="succ-track-btn" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-medium">ไปหน้าตรวจสอบคิว</button>
-            <button type="button" id="succ-done-btn" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium">เสร็จสิ้น</button>
+            <div class="flex flex-wrap items-center justify-end gap-2 w-full">
+              ${getPluginConfig().qrPass ? `<button type="button" id="succ-qr-btn" class="px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold">บัตรคิว QR</button>` : ''}
+              ${getPluginConfig().calendarIcs ? `<button type="button" id="succ-ics-btn" class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">เพิ่มลงปฏิทิน</button>` : ''}
+              <button type="button" id="succ-track-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-medium">ไปหน้าตรวจสอบคิว</button>
+              <button type="button" id="succ-done-btn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium">เสร็จสิ้น</button>
+            </div>
           `,
           onMount: (body, footer) => {
+            launchConfetti();
+            const qrB = footer.querySelector('#succ-qr-btn');
+            if (qrB) qrB.addEventListener('click', () => openBookingPassModal(booking));
+            const icsB = footer.querySelector('#succ-ics-btn');
+            if (icsB) icsB.addEventListener('click', () => downloadBookingICS(booking));
             body.querySelector('#copy-ref-btn').addEventListener('click', () => {
               copyText(booking.refCode).then(ok => {
                 showToast(ok ? `คัดลอกรหัส ${booking.refCode} แล้ว` : 'ไม่สามารถคัดลอกได้', ok ? 'success' : 'warning');
@@ -4256,6 +4555,7 @@
         else if (currentAdminTab === 'appearance') renderAdminAppearance(container);
         else if (currentAdminTab === 'settings') renderAdminSettings(container);
         else if (currentAdminTab === 'backup') renderAdminBackup(container);
+        else if (currentAdminTab === 'security') renderAdminSecurity(container);
         else if (currentAdminTab === 'dev') renderAdminDev(container);
         updateNotificationBadgeAndPanel();
         refreshIcons();
@@ -6567,6 +6867,170 @@
         });
       }
 
+      function renderAdminSecurity(container) {
+        if (!canCurrentUserManageAdmin()) {
+          container.innerHTML = '<div class="glass-card rounded-2xl p-8 text-center text-sm text-rose-600 font-semibold">หน้านี้สำหรับผู้ดูแลระบบ (Admin) เท่านั้น</div>';
+          return;
+        }
+        const sec = getSecurityConfig();
+        const plg = getPluginConfig();
+        const events = Array.isArray(state.securityEvents) ? state.securityEvents : [];
+
+        let score = 0;
+        if (sec.xssSanitize) score += 20;
+        if (sec.bruteForceGuard) score += 20;
+        if (sec.chatAntiSpam) score += 15;
+        if (Number(sec.bookingCooldownSec || 0) >= 3) score += 15;
+        if (state.settings.adminPinEnabled) score += 15;
+        if (Number(sec.idleTimeoutMin || 0) > 0) score += 15;
+        const scoreCls = score >= 80 ? 'bg-emerald-500' : score >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+
+        container.innerHTML = `
+          <form id="adm-security-form" class="space-y-4 text-sm">
+            <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i>
+                  ศูนย์ความปลอดภัย &amp; ปลั๊กอินระบบจองคิว
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">ตั้งค่าการป้องกันสแปม/บอท/XSS และเปิด-ปิดลูกเล่นเสริมได้ทันที</p>
+              </div>
+              <div class="min-w-[180px] text-right">
+                <div class="text-xs text-slate-500">คะแนนความพร้อมป้องกัน: <strong class="text-slate-900">${score}%</strong></div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden mt-1.5">
+                  <div class="h-full rounded-full ${scoreCls} transition-all" style="width:${score}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="glass-card rounded-2xl p-5 space-y-3 text-xs">
+                <div class="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">1. ระบบป้องกันเว็บไซต์ (Security Shield)</div>
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                  <input id="sec-xss" type="checkbox" class="mt-0.5" ${sec.xssSanitize ? 'checked' : ''} />
+                  <span><strong>กรองโค้ดอันตราย (XSS Sanitizer)</strong><br/><span class="text-slate-500">ตัดแท็ก &lt;script&gt;, event handler และ javascript: URL อัตโนมัติ</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                  <input id="sec-bf" type="checkbox" class="mt-0.5" ${sec.bruteForceGuard ? 'checked' : ''} />
+                  <span><strong>ป้องกันเดารหัสผ่าน (Brute-Force Lock)</strong><br/><span class="text-slate-500">ล็อกหน้าเข้าสู่ระบบชั่วคราวเมื่อกรอกผิดเกินกำหนด</span></span>
+                </label>
+                <div class="grid grid-cols-2 gap-2.5 pl-6">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ผิดสูงสุด (ครั้ง)</label>
+                    <input id="sec-max-fail" type="number" min="3" max="20" value="${Number(sec.maxLoginAttempts) || 5}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ล็อกนาน (วินาที)</label>
+                    <input id="sec-lock-sec" type="number" min="15" max="600" value="${Number(sec.lockoutSeconds) || 60}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">หน่วงการจองซ้ำ (วินาที)</label>
+                    <input id="sec-bk-cd" type="number" min="1" max="120" value="${Number(sec.bookingCooldownSec) || 5}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ออกระบบอัตโนมัติเมื่อไม่ใช้</label>
+                    <select id="sec-idle" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
+                      <option value="0" ${Number(sec.idleTimeoutMin) === 0 ? 'selected' : ''}>ปิดใช้งาน</option>
+                      <option value="15" ${Number(sec.idleTimeoutMin) === 15 ? 'selected' : ''}>15 นาที</option>
+                      <option value="30" ${Number(sec.idleTimeoutMin) === 30 ? 'selected' : ''}>30 นาที</option>
+                      <option value="60" ${Number(sec.idleTimeoutMin) === 60 ? 'selected' : ''}>60 นาที</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+                  <input id="sec-chat" type="checkbox" class="mt-0.5" ${sec.chatAntiSpam ? 'checked' : ''} />
+                  <span><strong>ป้องกันสแปมแชท (Chat Anti-Spam)</strong><br/><span class="text-slate-500">จำกัดความถี่การส่งข้อความอย่างน้อย ${Number(sec.chatMinIntervalSec || 2)} วินาทีต่อข้อความ</span></span>
+                </label>
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                  หมายเหตุ: ระบบป้องกันนี้ทำงานฝั่งเบราว์เซอร์ (Honeypot, Anti-Bot, Rate Limit, XSS, Brute-Force Lock) สำหรับการป้องกันระดับฐานข้อมูลจริงแนะนำตั้งค่า <strong>Firebase Realtime Database Rules</strong> ควบคู่กัน
+                </div>
+              </div>
+
+              <div class="glass-card rounded-2xl p-5 space-y-3 text-xs">
+                <div class="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">2. ปลั๊กอิน &amp; ลูกเล่นสำหรับเว็บจองคิว</div>
+                <label class="flex items-start gap-2.5 cursor-pointer p-2.5 rounded-xl border border-slate-200/80 hover:bg-slate-50">
+                  <input id="plg-ics" type="checkbox" class="mt-0.5" ${plg.calendarIcs ? 'checked' : ''} />
+                  <span><strong>ปุ่มเพิ่มลงปฏิทิน (.ics)</strong><br/><span class="text-slate-500">ดาวน์โหลดนัดหมายเข้า Google Calendar / Apple / Outlook ได้ทันทีหลังจอง</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 cursor-pointer p-2.5 rounded-xl border border-slate-200/80 hover:bg-slate-50">
+                  <input id="plg-qr" type="checkbox" class="mt-0.5" ${plg.qrPass ? 'checked' : ''} />
+                  <span><strong>บัตรคิวดิจิทัล QR Check-in Pass</strong><br/><span class="text-slate-500">สร้างบัตรคิวพร้อมรหัส QR (SVG ในตัว) และปุ่มพิมพ์หลักฐานการจอง</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 cursor-pointer p-2.5 rounded-xl border border-slate-200/80 hover:bg-slate-50">
+                  <input id="plg-confetti" type="checkbox" class="mt-0.5" ${plg.confetti ? 'checked' : ''} />
+                  <span><strong>เอฟเฟกต์ฉลองเมื่อจองสำเร็จ (Confetti)</strong><br/><span class="text-slate-500">ปล่อยกระดาษสีเล็กน้อยเมื่อจองสำเร็จ (รองรับ prefers-reduced-motion)</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 cursor-pointer p-2.5 rounded-xl border border-slate-200/80 hover:bg-slate-50">
+                  <input id="plg-clock" type="checkbox" class="mt-0.5" ${plg.liveGovClock ? 'checked' : ''} />
+                  <span><strong>นาฬิกาเวลาราชการสด (มุมซ้ายล่าง)</strong><br/><span class="text-slate-500">แสดงเวลาจริงพร้อมสถานะใน/นอกเวลาราชการ (จ.–ศ. 08:30–16:30)</span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">บันทึกการตั้งค่าความปลอดภัย &amp; ปลั๊กอิน</button>
+            </div>
+          </form>
+
+          <div class="glass-card rounded-2xl p-5 mt-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-slate-900 text-sm">บันทึกการสกัดกั้นภัยคุกคาม (${events.length} รายการ)</div>
+              <button type="button" id="sec-clear-events" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">ล้างบันทึก</button>
+            </div>
+            <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              ${events.length === 0
+                ? '<div class="p-6 text-center text-slate-400">ยังไม่มีเหตุการณ์ผิดปกติที่ถูกสกัดกั้น</div>'
+                : events.map(ev => `
+                  <div class="p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono text-[10px] font-bold">${escapeHtml(ev.type)}</span>
+                      <span class="ml-1.5 text-slate-700">${escapeHtml(ev.detail)}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 shrink-0 whitespace-nowrap">${new Date(ev.ts).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  </div>`).join('')}
+            </div>
+          </div>
+        `;
+
+        container.querySelector('#adm-security-form').addEventListener('submit', e => {
+          e.preventDefault();
+          state.settings = {
+            ...state.settings,
+            security: {
+              xssSanitize: container.querySelector('#sec-xss').checked,
+              bruteForceGuard: container.querySelector('#sec-bf').checked,
+              maxLoginAttempts: Math.max(3, Math.min(20, Number(container.querySelector('#sec-max-fail').value) || 5)),
+              lockoutSeconds: Math.max(15, Math.min(600, Number(container.querySelector('#sec-lock-sec').value) || 60)),
+              bookingCooldownSec: Math.max(1, Math.min(120, Number(container.querySelector('#sec-bk-cd').value) || 5)),
+              chatAntiSpam: container.querySelector('#sec-chat').checked,
+              chatMinIntervalSec: 2,
+              idleTimeoutMin: Number(container.querySelector('#sec-idle').value) || 0
+            },
+            plugins: {
+              calendarIcs: container.querySelector('#plg-ics').checked,
+              qrPass: container.querySelector('#plg-qr').checked,
+              confetti: container.querySelector('#plg-confetti').checked,
+              liveGovClock: container.querySelector('#plg-clock').checked
+            }
+          };
+          logAction('ผู้ดูแลระบบ', 'อัปเดตการตั้งค่าความปลอดภัยและปลั๊กอิน', currentUser ? currentUser.id : null, 'settings');
+          saveState();
+          updateGovLiveClock();
+          resetIdleTimer();
+          showToast('บันทึกการตั้งค่าความปลอดภัย & ปลั๊กอินแล้ว', 'success');
+          renderAdminSecurity(container);
+        });
+        container.querySelector('#sec-clear-events').addEventListener('click', () => {
+          state.securityEvents = [];
+          saveState();
+          renderAdminSecurity(container);
+          showToast('ล้างบันทึกความปลอดภัยแล้ว', 'info');
+        });
+        refreshIcons();
+      }
+
       function renderAdminDev(container) {
         if (!canCurrentUserManageAdmin()) {
           container.innerHTML = '<div class="glass-card rounded-2xl p-8 text-center text-sm text-rose-600 font-semibold">หน้านี้สำหรับผู้ดูแลระบบ (Admin) เท่านั้น</div>';
@@ -6698,7 +7162,7 @@
             printLine(`ส่งประกาศถึงทุกบัญชีเรียบร้อยแล้ว: "${arg}"`, 'text-emerald-400');
             showToast('ส่งประกาศเรียบร้อยแล้ว', 'success');
           } else if (cmd === 'open') {
-            const validTabs = ['dashboard', 'bookings', 'professors', 'roles', 'catalog', 'blocked', 'chat', 'logs', 'appearance', 'settings', 'backup', 'dev'];
+            const validTabs = ['dashboard', 'bookings', 'professors', 'roles', 'catalog', 'blocked', 'chat', 'logs', 'appearance', 'settings', 'backup', 'security', 'dev'];
             const target = arg.toLowerCase();
             if (!target || !validTabs.includes(target)) {
               printLine(`วิธีใช้: open <tab> โดยแท็บที่ใช้ได้คือ: ${validTabs.join(', ')}`, 'text-amber-300');
@@ -7305,8 +7769,19 @@
           document.getElementById('lc-chat-form').addEventListener('submit', e => {
             e.preventDefault();
             const inp = document.getElementById('lc-chat-input');
-            const txt = inp.value.trim();
+            const txt = sanitizeUserInput(inp.value).trim();
             if (!txt) return;
+            const secCfg = getSecurityConfig();
+            if (secCfg.chatAntiSpam) {
+              const nowC = Date.now();
+              const minMs = Math.max(1, Number(secCfg.chatMinIntervalSec || 2)) * 1000;
+              if (nowC - Number(window.__tsuLastChatTs || 0) < minMs) {
+                recordSecurityEvent('chat_spam', 'สกัดกั้นการส่งข้อความแชทถี่เกินไป');
+                showToast('กรุณารอสักครู่ก่อนส่งข้อความถัดไป', 'warning');
+                return;
+              }
+              window.__tsuLastChatTs = nowC;
+            }
             const tid = getChatThreadId();
             const senderName = currentUser ? currentUser.name : 'ผู้เยี่ยมชม';
             const senderEmail = currentUser ? (currentUser.email || currentUser.code || '') : '';
@@ -7377,7 +7852,24 @@
         document.getElementById('go-login-btn').addEventListener('click', () => switchView('login'));
         document.getElementById('login-form').addEventListener('submit', e => {
           e.preventDefault();
-          performLogin(document.getElementById('login-identifier').value, document.getElementById('login-password').value);
+          const remChk = document.getElementById('login-remember');
+          performLogin(
+            document.getElementById('login-identifier').value,
+            document.getElementById('login-password').value,
+            Boolean(remChk && remChk.checked)
+          );
+        });
+        const forgetBtnEl = document.getElementById('login-forget-btn');
+        if (forgetBtnEl) forgetBtnEl.addEventListener('click', () => {
+          try { localStorage.removeItem(REMEMBER_ID_KEY); } catch (e) {}
+          const idEl = document.getElementById('login-identifier');
+          const pwEl = document.getElementById('login-password');
+          const remEl = document.getElementById('login-remember');
+          if (idEl) idEl.value = '';
+          if (pwEl) pwEl.value = '';
+          if (remEl) remEl.checked = false;
+          forgetBtnEl.classList.add('hidden');
+          showToast('ล้างบัญชีที่จดจำไว้เรียบร้อยแล้ว', 'info');
         });
         // Change Password View Listeners
         document.getElementById('pw-back-btn').addEventListener('click', () => switchView(getHomeViewForCurrentUser()));
@@ -7547,6 +8039,10 @@
         bindGlobalEvents();
         switchView(currentUser ? getHomeViewForCurrentUser() : 'login');
         startCloudSync();
+        updateGovLiveClock();
+        setInterval(updateGovLiveClock, 1000);
+        ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdleTimer, { passive: true }));
+        resetIdleTimer();
       });
     })();
   </script>
