@@ -647,6 +647,11 @@
               <i data-lucide="database" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Cloud Sync &amp; สำรอง</span>
             </button>
+            <button type="button" data-admin-tab="dev" class="admin-tab-btn px-3 py-2.5 rounded-xl text-sm text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition">
+              <i data-lucide="terminal" class="w-4 h-4 shrink-0 text-orange-500"></i>
+              <span class="truncate flex-1 font-semibold">DEV &amp; คู่มือระบบ</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[9px] font-mono">ADMIN</span>
+            </button>
           </nav>
         </aside>
 
@@ -4251,6 +4256,7 @@
         else if (currentAdminTab === 'appearance') renderAdminAppearance(container);
         else if (currentAdminTab === 'settings') renderAdminSettings(container);
         else if (currentAdminTab === 'backup') renderAdminBackup(container);
+        else if (currentAdminTab === 'dev') renderAdminDev(container);
         updateNotificationBadgeAndPanel();
         refreshIcons();
       }
@@ -6515,6 +6521,443 @@
         });
       }
 
+      // Admin-Only Tab: DEV Console & Complete System Documentation
+      function openDevAddPickerModal(refreshContainer) {
+        const items = [
+          { key: 'user', title: 'เพิ่มบัญชีผู้ใช้งาน', desc: 'นิสิต / บุคลากร / อาจารย์ / ผู้ดูแลระบบ', icon: 'user-plus', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+          { key: 'professor', title: 'เพิ่มอาจารย์', desc: 'เพิ่มข้อมูลอาจารย์และตารางเวลาราชการ', icon: 'graduation-cap', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+          { key: 'role', title: 'เพิ่มบทบาทใหม่', desc: 'กำหนดสิทธิ์การใช้งานเพิ่มเติม', icon: 'shield-plus', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+          { key: 'booking', title: 'เพิ่มคิวจองใหม่', desc: 'สร้างรายการจองคิวโดยผู้ดูแลระบบ', icon: 'calendar-plus', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+          { key: 'blocked', title: 'เพิ่มวันหยุด / ปิดรับจอง', desc: 'ล็อกวันที่หรือช่วงเวลาไม่ให้จอง', icon: 'calendar-off', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+          { key: 'topic', title: 'เพิ่มหัวข้อการนัดพบ', desc: 'เพิ่มตัวเลือกหัวข้อตอนจองคิว', icon: 'tag', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
+          { key: 'dept', title: 'เพิ่มคณะ / หน่วยงาน', desc: 'เพิ่มรายการคณะหรือสาขาวิชา', icon: 'building-2', cls: 'bg-slate-100 text-slate-700 border-slate-200' }
+        ];
+        openModal({
+          title: 'DEV Command: เลือกสิ่งที่ต้องการเพิ่ม (add)',
+          size: 'max-w-lg',
+          bodyHtml: `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+              ${items.map(it => `
+                <button type="button" data-dev-add="${it.key}" class="text-left p-3.5 rounded-2xl border bg-white hover:border-sky-300 hover:shadow-sm transition flex items-start gap-3">
+                  <div class="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${it.cls}">
+                    <i data-lucide="${it.icon}" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 text-xs">${it.title}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${it.desc}</div>
+                  </div>
+                </button>`).join('')}
+            </div>`,
+          footerHtml: `<button type="button" id="dev-add-close" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">ปิด</button>`,
+          onMount: (mb, mf) => {
+            mf.querySelector('#dev-add-close').addEventListener('click', closeModal);
+            mb.querySelectorAll('[data-dev-add]').forEach(btn => btn.addEventListener('click', () => {
+              const k = btn.dataset.devAdd;
+              closeModal();
+              if (k === 'user') openUserModal(null, refreshContainer);
+              else if (k === 'professor') openProfessorFormModal(null, refreshContainer);
+              else if (k === 'role') openRoleModal(null, refreshContainer);
+              else if (k === 'booking') openAdminBookingFormModal(null, refreshContainer);
+              else if (k === 'blocked') openBlockedModal(null, refreshContainer);
+              else if (k === 'topic') openTopicModal(null, refreshContainer);
+              else if (k === 'dept') openDeptModal(null, refreshContainer);
+            }));
+            refreshIcons();
+          }
+        });
+      }
+
+      function renderAdminDev(container) {
+        if (!canCurrentUserManageAdmin()) {
+          container.innerHTML = '<div class="glass-card rounded-2xl p-8 text-center text-sm text-rose-600 font-semibold">หน้านี้สำหรับผู้ดูแลระบบ (Admin) เท่านั้น</div>';
+          return;
+        }
+        const devHistory = [];
+        const inputHistory = [];
+        let historyIdx = -1;
+        let activeManual = ''; // '' = closed, 'commands' = command guide, 'system' = full site guide
+
+        const devCommandDocs = [
+          { group: 'จัดการข้อมูล & แจ้งเตือน', cmd: 'deletenotify', usage: 'deletenotify', desc: 'ลบการแจ้งเตือนทั้งหมดและ Log ที่เกี่ยวกับการแจ้งเตือน (มีกล่องยืนยัน)', run: true },
+          { group: 'จัดการข้อมูล & แจ้งเตือน', cmd: 'add', usage: 'add', desc: 'เปิดหน้าต่างเลือกเพิ่มบัญชี อาจารย์ บทบาท คิวจอง วันหยุด หัวข้อ หรือคณะ', run: true },
+          { group: 'จัดการข้อมูล & แจ้งเตือน', cmd: 'broadcast', usage: 'broadcast <ข้อความ>', desc: 'ส่งประกาศแจ้งเตือนถึงผู้ใช้ทุกบัญชีในระบบทันที', fill: 'broadcast ' },
+          { group: 'ตรวจสอบระบบ', cmd: 'status', usage: 'status', desc: 'แสดงสรุปจำนวนข้อมูลจริงในระบบและสถานะ Firebase Cloud Sync', run: true },
+          { group: 'ตรวจสอบระบบ', cmd: 'users', usage: 'users', desc: 'แสดงรายชื่อบัญชีผู้ใช้ทั้งหมด พร้อมรหัส บทบาท และสถานะ', run: true },
+          { group: 'ตรวจสอบระบบ', cmd: 'profs', usage: 'profs', desc: 'แสดงรายชื่ออาจารย์ทั้งหมดและจำนวนคิวจองของแต่ละท่าน', run: true },
+          { group: 'ตรวจสอบระบบ', cmd: 'bookings', usage: 'bookings', desc: 'สรุปจำนวนคิวจองแยกตามสถานะและรายการล่าสุด', run: true },
+          { group: 'ตรวจสอบระบบ', cmd: 'whoami', usage: 'whoami', desc: 'แสดงบัญชีผู้ดูแลและสถานะ Cloud Room ที่ใช้งานอยู่', run: true },
+          { group: 'นำทางด่วน', cmd: 'open', usage: 'open <ชื่อแท็บ>', desc: 'สลับแท็บหลังบ้านทันที เช่น dashboard, bookings, professors, roles, chat, logs, appearance, settings, backup', fill: 'open bookings' },
+          { group: 'สำรองข้อมูล & Log', cmd: 'sync', usage: 'sync', desc: 'ส่งข้อมูลเครื่องนี้ขึ้น Firebase Cloud Sync ทันที', run: true },
+          { group: 'สำรองข้อมูล & Log', cmd: 'export', usage: 'export', desc: 'ดาวน์โหลดไฟล์สำรองข้อมูล JSON ทันที', run: true },
+          { group: 'สำรองข้อมูล & Log', cmd: 'clearlog', usage: 'clearlog', desc: 'ล้าง Audit Log กิจกรรมทั้งหมด (มีกล่องยืนยัน)', run: true },
+          { group: 'หน้าจอ Console', cmd: 'clear', usage: 'clear', desc: 'ล้างข้อความที่แสดงในหน้าต่าง Console', run: true },
+          { group: 'หน้าจอ Console', cmd: 'help', usage: 'help', desc: 'แสดงรายการคำสั่งทั้งหมดใน Console', run: true }
+        ];
+
+        const printLine = (msg, color = 'text-emerald-300') => {
+          devHistory.push({ ts: new Date().toLocaleTimeString('th-TH'), msg, color });
+          const out = container.querySelector('#dev-cmd-output');
+          if (out) {
+            out.innerHTML = devHistory.map(h => `
+              <div class="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">
+                <span class="text-slate-500">[${h.ts}]</span>
+                <span class="${h.color}">${escapeHtml(h.msg)}</span>
+              </div>`).join('');
+            out.scrollTop = out.scrollHeight;
+          }
+        };
+
+        const runDevCommand = raw => {
+          const trimmed = (raw || '').trim();
+          if (!trimmed) return;
+          inputHistory.push(trimmed);
+          historyIdx = inputHistory.length;
+          const spaceIdx = trimmed.indexOf(' ');
+          const cmd = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
+          const arg = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim();
+
+          if (cmd === 'clear') {
+            devHistory.length = 0;
+            const out = container.querySelector('#dev-cmd-output');
+            if (out) {
+              out.innerHTML = '<div class="font-mono text-xs text-slate-400">ล้างหน้าจอแล้ว — พิมพ์ <span class="text-sky-300 font-bold">help</span> เพื่อดูคำสั่งทั้งหมด หรือกดแท็บ <span class="text-amber-300 font-bold">คู่มือคำสั่ง DEV</span> ด้านล่าง</div>';
+            }
+            return;
+          }
+
+          printLine(`> ${trimmed}`, 'text-sky-300');
+
+          if (cmd === 'deletenotify') {
+            const notifCount = (state.notifications || []).length;
+            const notifLogCount = (state.auditLog || []).filter(l => /แจ้งเตือน|notif/i.test(String(l.action || ''))).length;
+            confirmDialog({
+              title: 'ยืนยันคำสั่ง deletenotify',
+              message: `ต้องการลบการแจ้งเตือนทั้งหมด (${notifCount} รายการ) และลบประวัติที่เกี่ยวกับการแจ้งเตือนใน Log (${notifLogCount} รายการ) ใช่หรือไม่?`,
+              confirmText: 'ลบทั้งหมด',
+              danger: true,
+              onConfirm: () => {
+                state.notifications = [];
+                state.auditLog = (state.auditLog || []).filter(l => !/แจ้งเตือน|notif/i.test(String(l.action || '')));
+                saveState();
+                updateNotificationBadgeAndPanel();
+                printLine(`สำเร็จ: ลบการแจ้งเตือน ${notifCount} รายการ และ Log แจ้งเตือน ${notifLogCount} รายการเรียบร้อยแล้ว`, 'text-emerald-400');
+                showToast(`ลบการแจ้งเตือนทั้งหมด (${notifCount} รายการ) เรียบร้อยแล้ว`, 'success');
+              }
+            });
+          } else if (cmd === 'add') {
+            printLine('เปิดหน้าต่างเลือกสิ่งที่ต้องการเพิ่ม (add)...', 'text-amber-300');
+            openDevAddPickerModal(container);
+          } else if (cmd === 'help') {
+            printLine('คำสั่งที่จำเป็นทั้งหมด (ดูรายละเอียดแบบตารางได้ที่แท็บ "คู่มือคำสั่ง DEV"):', 'text-white');
+            devCommandDocs.forEach(d => {
+              printLine(`  ${d.usage.padEnd(22, ' ')} — ${d.desc}`, 'text-slate-300');
+            });
+          } else if (cmd === 'status') {
+            printLine(`Users: ${state.users.length} | Professors: ${state.professors.length} | Bookings: ${state.bookings.length}`, 'text-slate-200');
+            printLine(`Notifications: ${state.notifications.length} | Chat: ${(state.chatMessages || []).length} | Feedback: ${(state.feedbackItems || []).length} | Logs: ${state.auditLog.length}`, 'text-slate-200');
+            printLine(`Cloud Sync: ${state.settings.cloudEnabled ? 'ENABLED' : 'LOCAL'} (${cloudStatus}) | Room: ${state.settings.cloudRoom || '-'}`, 'text-slate-200');
+          } else if (cmd === 'whoami') {
+            const u = getCurrentUser();
+            printLine(`ผู้ใช้ปัจจุบัน: ${u ? `${u.name} (${u.id} / ${u.role})` : 'ไม่พบผู้ใช้'}`, 'text-emerald-300');
+            printLine(`Cloud Room: ${state.settings.cloudRoom || '-'} | สถานะ: ${cloudStatus}`, 'text-slate-200');
+          } else if (cmd === 'users') {
+            const list = state.users || [];
+            printLine(`รายชื่อบัญชีทั้งหมด (${list.length} บัญชี):`, 'text-white');
+            list.slice(0, 30).forEach(u => {
+              const st = u.suspended ? 'ระงับ' : 'ปกติ';
+              printLine(`  - ${u.id} | ${u.name} | ${u.role} | ${st}`, u.suspended ? 'text-rose-300' : 'text-slate-300');
+            });
+            if (list.length > 30) printLine(`  ...และอีก ${list.length - 30} บัญชี`, 'text-slate-400');
+          } else if (cmd === 'profs') {
+            const list = state.professors || [];
+            printLine(`รายชื่ออาจารย์ทั้งหมด (${list.length} ท่าน):`, 'text-white');
+            list.forEach(p => {
+              const count = (state.bookings || []).filter(b => b.professorId === p.id).length;
+              printLine(`  - ${p.id} | ${p.name} | คิวจอง: ${count}`, 'text-slate-300');
+            });
+          } else if (cmd === 'bookings') {
+            const list = state.bookings || [];
+            const cnt = st => list.filter(b => b.status === st).length;
+            printLine(`สรุปคิวจองทั้งหมด ${list.length} รายการ | รออนุมัติ: ${cnt('pending')} | ยืนยันแล้ว: ${cnt('confirmed')} | เสร็จสิ้น: ${cnt('completed')} | ยกเลิก: ${cnt('cancelled')}`, 'text-white');
+            list.slice(-5).reverse().forEach(b => {
+              printLine(`  - ${b.ref || b.id} | ${b.bookerName || '-'} | ${b.date || '-'} ${b.timeSlot || '-'} | ${b.status}`, 'text-slate-300');
+            });
+          } else if (cmd === 'broadcast') {
+            if (!arg) {
+              printLine('วิธีใช้: broadcast <ข้อความประกาศ> เช่น broadcast ปิดปรับปรุงระบบเวลา 17:00 น.', 'text-amber-300');
+              return;
+            }
+            const actor = getCurrentUser();
+            pushNotification({
+              title: 'ประกาศจากผู้ดูแลระบบ',
+              message: arg,
+              type: 'info',
+              targetRoles: []
+            });
+            logAction(actor ? actor.name : 'Admin', `ส่งประกาศผ่าน DEV Console: ${arg}`, actor ? actor.id : null, 'system');
+            printLine(`ส่งประกาศถึงทุกบัญชีเรียบร้อยแล้ว: "${arg}"`, 'text-emerald-400');
+            showToast('ส่งประกาศเรียบร้อยแล้ว', 'success');
+          } else if (cmd === 'open') {
+            const validTabs = ['dashboard', 'bookings', 'professors', 'roles', 'catalog', 'blocked', 'chat', 'logs', 'appearance', 'settings', 'backup', 'dev'];
+            const target = arg.toLowerCase();
+            if (!target || !validTabs.includes(target)) {
+              printLine(`วิธีใช้: open <tab> โดยแท็บที่ใช้ได้คือ: ${validTabs.join(', ')}`, 'text-amber-300');
+              return;
+            }
+            const btn = document.querySelector(`.admin-tab-btn[data-admin-tab="${target}"]`);
+            if (btn) {
+              btn.click();
+            } else {
+              printLine(`ไม่พบปุ่มแท็บ "${target}"`, 'text-rose-400');
+            }
+          } else if (cmd === 'sync') {
+            if (!state.settings.cloudEnabled || !getCleanCloudBaseUrl()) {
+              printLine('ผิดพลาด: ยังไม่ได้เปิดใช้งาน Cloud Sync หรือไม่มี URL', 'text-rose-400');
+            } else {
+              pushStateToCloud(null);
+              printLine('ส่งข้อมูลขึ้น Firebase Cloud Sync แล้ว', 'text-emerald-400');
+            }
+          } else if (cmd === 'clearlog') {
+            const cnt = state.auditLog.length;
+            confirmDialog({
+              title: 'ยืนยันคำสั่ง clearlog',
+              message: `ต้องการล้าง Audit Log ทั้งหมด (${cnt} รายการ) ใช่หรือไม่?`,
+              confirmText: 'ล้าง Log',
+              danger: true,
+              onConfirm: () => {
+                state.auditLog = [];
+                saveState();
+                printLine(`สำเร็จ: ล้าง Log ทั้งหมด ${cnt} รายการเรียบร้อยแล้ว`, 'text-emerald-400');
+                showToast('ล้าง Log ทั้งหมดแล้ว', 'info');
+              }
+            });
+          } else if (cmd === 'export') {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tsu-booking-backup-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            printLine('ดาวน์โหลดไฟล์สำรองข้อมูล JSON เรียบร้อยแล้ว', 'text-emerald-400');
+          } else {
+            printLine(`ไม่พบคำสั่ง "${raw}" — พิมพ์ help เพื่อดูรายการคำสั่งทั้งหมด`, 'text-rose-400');
+          }
+        };
+
+        const renderManualPanels = () => {
+          const cmdPanel = container.querySelector('#dev-manual-commands');
+          const sysPanel = container.querySelector('#dev-manual-system');
+          const btnCmd = container.querySelector('[data-manual-toggle="commands"]');
+          const btnSys = container.querySelector('[data-manual-toggle="system"]');
+          const btnClose = container.querySelector('[data-manual-toggle="close"]');
+
+          if (cmdPanel) cmdPanel.classList.toggle('hidden', activeManual !== 'commands');
+          if (sysPanel) sysPanel.classList.toggle('hidden', activeManual !== 'system');
+          if (btnClose) btnClose.classList.toggle('hidden', activeManual === '');
+
+          if (btnCmd) {
+            btnCmd.className = activeManual === 'commands'
+              ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm flex items-center gap-1.5 transition'
+              : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 flex items-center gap-1.5 transition';
+          }
+          if (btnSys) {
+            btnSys.className = activeManual === 'system'
+              ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm flex items-center gap-1.5 transition'
+              : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 flex items-center gap-1.5 transition';
+          }
+        };
+
+        const groupedCommands = devCommandDocs.reduce((acc, item) => {
+          (acc[item.group] = acc[item.group] || []).push(item);
+          return acc;
+        }, {});
+
+        container.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-lg">
+              <div class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                  <span class="ml-1.5 text-xs font-mono font-bold text-slate-200">TSU-Booking DEV Console (Admin Only)</span>
+                </div>
+                <span class="text-[10px] font-mono text-orange-400">Live Command Shell • ↑/↓ ประวัติคำสั่ง</span>
+              </div>
+
+              <div id="dev-cmd-output" class="p-4 min-h-[150px] max-h-[260px] overflow-y-auto space-y-1 bg-slate-950/80">
+                <div class="font-mono text-xs text-slate-400">พิมพ์คำสั่ง <span class="text-emerald-400 font-bold">deletenotify</span> เพื่อลบการแจ้งเตือนทั้งหมดใน Log หรือ <span class="text-amber-300 font-bold">add</span> เพื่อเลือกเพิ่มข้อมูล (พิมพ์ <span class="text-sky-300 font-bold">help</span> เพื่อดูทั้งหมด)</div>
+              </div>
+
+              <form id="dev-cmd-form" class="p-3 bg-slate-900 border-t border-slate-700 flex items-center gap-2">
+                <span class="text-emerald-400 font-mono font-bold text-sm pl-1">&gt;_</span>
+                <input id="dev-cmd-input" type="text" autocomplete="off" placeholder="พิมพ์คำสั่ง เช่น deletenotify, add, status, users, open bookings, help..."
+                  class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold font-mono transition shrink-0">RUN</button>
+              </form>
+
+              <div class="px-3 pb-3 flex flex-wrap gap-1.5 bg-slate-900">
+                ${['deletenotify', 'add', 'status', 'users', 'profs', 'bookings', 'sync', 'export', 'clearlog', 'clear', 'help'].map(c => `
+                  <button type="button" data-quick-cmd="${c}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-mono text-slate-200 transition">${c}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-manual-toggle="commands">
+                  <i data-lucide="terminal" class="w-4 h-4"></i>
+                  <span>คู่มือคำสั่ง DEV (เปิด/ปิด)</span>
+                </button>
+                <button type="button" data-manual-toggle="system">
+                  <i data-lucide="book-open" class="w-4 h-4"></i>
+                  <span>คู่มือใช้งานเว็บทั้งหมด (เปิด/ปิด)</span>
+                </button>
+                <button type="button" data-manual-toggle="close" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center gap-1 transition">
+                  <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                  <span>พับเก็บคู่มือ</span>
+                </button>
+              </div>
+              <span class="text-[11px] text-slate-500 px-1">กดแท็บเพื่อเปิด/ปิดกันล้นหน้า</span>
+            </div>
+
+            <div id="dev-manual-commands" class="hidden glass-card rounded-2xl p-5 space-y-4 text-xs">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 class="font-bold text-slate-900 text-sm">ตารางคู่มือคำสั่ง DEV ที่จำเป็น (Cheat Sheet)</h3>
+                  <p class="text-[11px] text-slate-500 mt-0.5">กดปุ่ม <strong>ใส่ช่องพิมพ์</strong> เพื่อแก้ไขพารามิเตอร์ หรือกด <strong>รัน</strong> เพื่อใช้งานทันที</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 font-semibold">${devCommandDocs.length} คำสั่ง</span>
+              </div>
+
+              <div class="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+                ${Object.entries(groupedCommands).map(([group, cmds]) => `
+                  <div class="space-y-2">
+                    <div class="font-bold text-slate-700 text-[11px] uppercase tracking-wide">${escapeHtml(group)}</div>
+                    <div class="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden bg-white">
+                      ${cmds.map(d => `
+                        <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70">
+                          <div class="min-w-0">
+                            <code class="px-2 py-0.5 rounded bg-slate-900 text-emerald-300 font-mono text-[11px]">${escapeHtml(d.usage)}</code>
+                            <p class="text-slate-600 mt-1 leading-relaxed">${escapeHtml(d.desc)}</p>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            ${d.fill ? `<button type="button" data-fill-cmd="${escapeHtml(d.fill)}" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-semibold transition">ใส่ช่องพิมพ์</button>` : ''}
+                            ${d.run ? `<button type="button" data-quick-cmd="${escapeHtml(d.cmd)}" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-semibold transition">รัน</button>` : ''}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div id="dev-manual-system" class="hidden glass-card rounded-2xl p-6 space-y-5 text-sm max-h-[520px] overflow-y-auto">
+              <div class="flex items-start gap-3 border-b border-slate-100 pb-4">
+                <div class="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="book-open" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-900 text-base">คู่มือการใช้งานและรายละเอียดระบบ Tsu-Booking ทั้งหมด</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">หน้านี้แสดงเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น เพื่อใช้อ้างอิงโครงสร้าง ฟังก์ชัน และวิธีใช้งานทุกบทบาท</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="rounded-2xl bg-sky-50/70 border border-sky-200/70 p-4 space-y-2">
+                  <div class="font-bold text-sky-900 text-sm">1. ภาพรวมระบบ</div>
+                  <ul class="space-y-1 text-slate-700 list-disc list-inside leading-relaxed">
+                    <li>ชื่อระบบ: <strong>Tsu-Booking</strong> (มหาวิทยาลัยทักษิณ วิทยาเขตสงขลา)</li>
+                    <li>ขอบเขตอาจารย์: สาขาวิชาการจัดการทรัพยากรมนุษย์ คณะมนุษยศาสตร์และสังคมศาสตร์ (5 ท่าน)</li>
+                    <li>วัน-เวลาราชการเท่านั้น: <strong>จันทร์–ศุกร์ 08:30–12:00 น.</strong> และ <strong>13:00–16:30 น.</strong> (พักเที่ยง 12:00–13:00 น.)</li>
+                    <li>เข้าเว็บไซต์ครั้งแรกจะพบหน้า <strong>เข้าสู่ระบบ / สมัครสมาชิก</strong> แบบเต็มจอเสมอ</li>
+                  </ul>
+                </div>
+
+                <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-4 space-y-2">
+                  <div class="font-bold text-emerald-900 text-sm">2. สำหรับนิสิต &amp; บุคลากรทั่วไป</div>
+                  <ul class="space-y-1 text-slate-700 list-disc list-inside leading-relaxed">
+                    <li>สมัครสมาชิกได้เฉพาะ 2 บทบาทคือ <strong>นิสิต</strong> และ <strong>บุคลากรทั่วไป</strong></li>
+                    <li>เลือกอาจารย์ วัน และเวลาราชการที่ว่าง ติ๊กยืนยันไม่ใช่บอท แล้วส่งคำขอจอง</li>
+                    <li>ตรวจสอบสถานะคิว ยกเลิกคิว และดู <strong>Feedback จากอาจารย์</strong> ได้ในหน้า <strong>ตรวจสอบคิว</strong></li>
+                    <li>พูดคุยกับแอดมินและแจ้งปัญหา/ข้อเสนอแนะได้ผ่านปุ่ม <strong>Live Chat</strong> มุมขวาล่าง</li>
+                  </ul>
+                </div>
+
+                <div class="rounded-2xl bg-amber-50/70 border border-amber-200/70 p-4 space-y-2">
+                  <div class="font-bold text-amber-900 text-sm">3. สำหรับอาจารย์</div>
+                  <ul class="space-y-1 text-slate-700 list-disc list-inside leading-relaxed">
+                    <li>เห็นเมนู <strong>สำหรับอาจารย์</strong> เฉพาะบัญชีอาจารย์ และเชื่อมเฉพาะตารางของตนเอง</li>
+                    <li>จัดการคิวจอง: <strong>อนุมัติ / เสร็จสิ้น / ยกเลิก / ลบ / บันทึกโน้ต</strong></li>
+                    <li>กดปุ่ม <strong>ให้ Feedback</strong> (ดาว 1–5 + ข้อความ) ให้นิสิตหรือบุคลากรได้โดยตรง</li>
+                    <li>ตั้งค่าเวลาว่าง โควตาต่อวัน ช่องทาง Onsite/Online ลิงก์ประชุม และวันหยุดส่วนตัวได้เอง</li>
+                    <li>กดปุ่ม <strong>แชทสดกับแอดมิน</strong> เพื่อคุยเรียลไทม์พร้อมเสียงแจ้งเตือน</li>
+                  </ul>
+                </div>
+
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                  <div class="font-bold text-slate-900 text-sm">4. สำหรับผู้ดูแลระบบ (Admin)</div>
+                  <ul class="space-y-1 text-slate-700 list-disc list-inside leading-relaxed">
+                    <li>จัดการ <strong>ภาพรวม, คิวจอง, อาจารย์, บทบาท &amp; ผู้ใช้, คณะ/หัวข้อ, วันหยุด</strong></li>
+                    <li>เข้าถึงทุกบัญชี: ดู Log รายบัญชี, สลับเข้าใช้งานในฐานะบัญชีนั้น, รีเซ็ตรหัส, ระงับ/เปิดบัญชี</li>
+                    <li><strong>แชท &amp; ข้อเสนอแนะ</strong>: ตอบแชททุกบทบาทและจัดการเรื่องแจ้งปัญหา</li>
+                    <li><strong>ปรับแต่ง UI &amp; เสียง</strong>: เปลี่ยนสีธีม อัปโหลดโลโก้ทางการ เลือกเสียงแจ้งเตือน 4 แบบ</li>
+                    <li><strong>Cloud Sync &amp; สำรอง</strong>: เชื่อม Firebase Realtime Database, Export/Import JSON และส่ง Broadcast</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs text-slate-700">
+                <div class="font-bold text-slate-900 text-sm">5. ความปลอดภัย การแจ้งเตือน และข้อจำกัดทางเทคนิค</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 leading-relaxed">
+                  <div>• <strong>เปลี่ยนรหัสผ่านได้ทุกบัญชี:</strong> กดไอคอนรูปกุญแจบนแถบเมนูด้านบน</div>
+                  <div>• <strong>กันบอท &amp; แจ้งเตือนปลอม:</strong> ลบข้อมูลตัวอย่างหมดแล้ว แจ้งเตือนเฉพาะบัญชีจริง + Honeypot + Checkbox + Cooldown 5 วิ</div>
+                  <div>• <strong>แจ้งเตือนถาวร:</strong> เก็บไว้จนกว่าแต่ละผู้ใช้จะลบเอง (แยกสถานะผ่าน <code>deletedBy</code>)</div>
+                  <div>• <strong>Firebase Realtime DB:</strong> ห้อง <code>tsu-booking-hrm</code> รองรับ Spark Plan ฟรีสูงสุด 100 เครื่องพร้อมกัน (Test mode หมดอายุ 2027-01-17)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const cmdInput = container.querySelector('#dev-cmd-input');
+        container.querySelector('#dev-cmd-form').addEventListener('submit', e => {
+          e.preventDefault();
+          runDevCommand(cmdInput.value);
+          cmdInput.value = '';
+        });
+        cmdInput.addEventListener('keydown', e => {
+          if (e.key === 'ArrowUp' && inputHistory.length > 0) {
+            e.preventDefault();
+            historyIdx = Math.max(0, historyIdx - 1);
+            cmdInput.value = inputHistory[historyIdx] || '';
+          } else if (e.key === 'ArrowDown' && inputHistory.length > 0) {
+            e.preventDefault();
+            historyIdx = Math.min(inputHistory.length, historyIdx + 1);
+            cmdInput.value = inputHistory[historyIdx] || '';
+          }
+        });
+        container.querySelectorAll('[data-quick-cmd]').forEach(btn => btn.addEventListener('click', () => {
+          runDevCommand(btn.dataset.quickCmd);
+        }));
+        container.querySelectorAll('[data-fill-cmd]').forEach(btn => btn.addEventListener('click', () => {
+          cmdInput.value = btn.dataset.fillCmd;
+          cmdInput.focus();
+        }));
+        container.querySelectorAll('[data-manual-toggle]').forEach(btn => btn.addEventListener('click', () => {
+          const mode = btn.dataset.manualToggle;
+          if (mode === 'close' || activeManual === mode) {
+            activeManual = '';
+          } else {
+            activeManual = mode;
+          }
+          renderManualPanels();
+        }));
+        renderManualPanels();
+        refreshIcons();
+      }
       // Admin Tab 8: Backup, Integrity & Audit Log
       function renderAdminBackup(container) {
         let storageBytes = 0;
