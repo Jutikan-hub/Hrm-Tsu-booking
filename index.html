@@ -702,13 +702,25 @@
       width: 100%;
       max-width: 100%;
       min-width: 0;
+      height: 42px;
       min-height: 42px;
+      line-height: 40px;
+      padding-top: 0;
+      padding-bottom: 0;
       background-color: #ffffff;
       color: #0f172a;
-      display: block;
+      display: flex;
+      align-items: center;
     }
-    input[type="date"]::-webkit-date-and-time-value {
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="time"]::-webkit-date-and-time-value {
+      margin: 0;
+      padding: 0;
+      line-height: 40px;
       text-align: left;
+      display: flex;
+      align-items: center;
+      height: 100%;
     }
     select {
       box-sizing: border-box;
