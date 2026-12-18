@@ -4202,8 +4202,8 @@
         document.getElementById('notif-panel').classList.add('hidden');
         renderChrome();
 
-        if (view === 'booking') window.showSkeletonThenRender('professor-grid', 3, () => renderBookingView(), 300);
-        else if (view === 'track') window.showSkeletonThenRender('track-results', 3, () => renderTrackResults(document.getElementById('track-query').value.trim()), 320);
+        if (view === 'booking') { if (typeof window.showSkeletonThenRender === 'function') window.showSkeletonThenRender('professor-grid', 3, () => renderBookingView(), 300); else renderBookingView(); }
+        else if (view === 'track') { const q = (document.getElementById('track-query')?.value || '').trim(); if (typeof window.showSkeletonThenRender === 'function') window.showSkeletonThenRender('track-results', 3, () => renderTrackResults(q), 320); else renderTrackResults(q); }
         else if (view === 'professor') renderProfessorPortal();
         else if (view === 'admin') renderAdminView();
         else if (view === 'login') renderLoginView();
@@ -9301,8 +9301,6 @@
 
       window.addEventListener('DOMContentLoaded', () => {
         bindGlobalEvents();
-        switchView(currentUser ? getHomeViewForCurrentUser() : 'login');
-        startCloudSync();
         updateGovLiveClock();
         setInterval(updateGovLiveClock, 1000);
         ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdleTimer, { passive: true }));
@@ -9599,6 +9597,9 @@
         }, { passive: true });
                 const forgotBtn = document.getElementById('forgot-pw-btn');
         if (forgotBtn) forgotBtn.addEventListener('click', openForgotPasswordModal);
+        // Boot view & cloud sync after all helpers and listeners are initialized
+        switchView(currentUser ? getHomeViewForCurrentUser() : 'login');
+        startCloudSync();
       });
     })();
   </script>
