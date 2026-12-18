@@ -280,6 +280,54 @@
         min-height: 200px !important;
       }
     }
+
+    /* Dark Mode Theme */
+    body.dark-mode {
+      background-color: #0f172a !important;
+      color: #e2e8f0 !important;
+    }
+    body.dark-mode .glass-card,
+    body.dark-mode .bg-white,
+    body.dark-mode header,
+    body.dark-mode footer {
+      background-color: #1e293b !important;
+      border-color: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    body.dark-mode .bg-slate-50,
+    body.dark-mode .bg-slate-50\/70,
+    body.dark-mode .bg-slate-50\/60,
+    body.dark-mode .bg-slate-50\/50,
+    body.dark-mode .bg-slate-100 {
+      background-color: #0f172a !important;
+      border-color: #334155 !important;
+    }
+    body.dark-mode .text-slate-900,
+    body.dark-mode .text-slate-800 { color: #f8fafc !important; }
+    body.dark-mode .text-slate-700,
+    body.dark-mode .text-slate-600 { color: #cbd5e1 !important; }
+    body.dark-mode .text-slate-500,
+    body.dark-mode .text-slate-400 { color: #94a3b8 !important; }
+    body.dark-mode input,
+    body.dark-mode select,
+    body.dark-mode textarea {
+      background-color: #0f172a !important;
+      border-color: #475569 !important;
+      color: #f1f5f9 !important;
+    }
+    body.dark-mode input::placeholder,
+    body.dark-mode textarea::placeholder { color: #64748b !important; }
+    body.dark-mode .border-slate-100,
+    body.dark-mode .border-slate-200,
+    body.dark-mode .border-slate-300,
+    body.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+      border-color: #334155 !important;
+    }
+    body.dark-mode #floating-gov-clock {
+      background-color: rgba(30, 41, 59, 0.95) !important;
+      border-color: #334155 !important;
+      color: #e2e8f0 !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -346,6 +394,12 @@
 
       <!-- Right Actions: Notifications + User Auth -->
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="faq-open-btn" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition" title="คำถามที่พบบ่อย & วิธีใช้งาน" aria-label="คำถามที่พบบ่อย">
+          <i data-lucide="help-circle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </button>
+        <button type="button" id="dark-mode-btn" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด">
+          <i data-lucide="moon" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </button>
         <!-- Real-time Notification Bell -->
         <div class="relative">
           <button type="button" id="notif-bell-btn" class="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition" aria-label="การแจ้งเตือน">
@@ -740,7 +794,7 @@
             <div class="flex items-center justify-between gap-2 text-xs">
               <label for="login-remember" class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
                 <input id="login-remember" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-                <span>จดจำบัญชีผู้ใช้</span>
+                <span>จดจำชื่อผู้ใช้ (ไม่จำรหัสผ่าน)</span>
               </label>
               <button type="button" id="login-forget-btn" class="hidden text-sky-600 hover:text-sky-700 font-medium hover:underline">ล้างบัญชีที่จำไว้</button>
             </div>
@@ -897,6 +951,11 @@
                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400/40 focus:border-sky-500" />
               </div>
             </div>
+
+            <label class="flex items-start gap-2 text-xs text-slate-600 cursor-pointer leading-relaxed">
+              <input id="reg-pdpa" type="checkbox" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 shrink-0" />
+              <span>ข้าพเจ้ายินยอมให้ระบบจัดเก็บชื่อ รหัสประจำตัว อีเมล และเบอร์โทรศัพท์เพื่อการจองคิวนัดพบอาจารย์ ตาม <button type="button" id="open-pdpa-btn" class="text-sky-600 font-semibold underline hover:text-sky-700">นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</button></span>
+            </label>
 
             <div id="register-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
 
@@ -1541,6 +1600,222 @@
         confetti: true,
         liveGovClock: true
       };
+      const DEFAULT_TELEGRAM_SETTINGS = {
+        enabled: false,
+        botToken: '',
+        chatId: ''
+      };
+      const DARK_MODE_KEY = 'tsu_dark_mode_v1';
+
+      function getTelegramConfig() {
+        return { ...DEFAULT_TELEGRAM_SETTINGS, ...((typeof state !== 'undefined' && state.settings && state.settings.telegram) || {}) };
+      }
+      async function sendTelegramNotify(messageText, overrideCfg = null) {
+        try {
+          const cfg = overrideCfg || getTelegramConfig();
+          if (!cfg.enabled || !cfg.botToken || !cfg.chatId) return { ok: false, skipped: true };
+          const url = `https://api.telegram.org/bot${encodeURIComponent(cfg.botToken.trim())}/sendMessage`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: String(cfg.chatId).trim(),
+              text: String(messageText || '').slice(0, 3500)
+            })
+          });
+          return { ok: res.ok, status: res.status };
+        } catch (e) {
+          return { ok: false, error: String(e) };
+        }
+      }
+      function applyDarkMode(isDark) {
+        document.body.classList.toggle('dark-mode', Boolean(isDark));
+        const btn = document.getElementById('dark-mode-btn');
+        if (btn) {
+          btn.innerHTML = isDark
+            ? '<i data-lucide="sun" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400"></i>'
+            : '<i data-lucide="moon" class="w-4 h-4 sm:w-5 sm:h-5"></i>';
+          refreshIcons();
+        }
+      }
+      function openPdpaModal() {
+        openModal({
+          title: 'นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)',
+          size: 'max-w-md',
+          bodyHtml: `
+            <div class="space-y-3 text-xs text-slate-700 leading-relaxed">
+              <p>ระบบ <strong>Tsu-Booking</strong> จัดเก็บข้อมูลส่วนบุคคลเฉพาะที่จำเป็นต่อการจองคิวนัดพบอาจารย์สาขาวิชาการจัดการทรัพยากรมนุษย์ มหาวิทยาลัยทักษิณ วิทยาเขตสงขลา ได้แก่:</p>
+              <ul class="list-disc list-inside space-y-1">
+                <li>ชื่อ-นามสกุล และรหัสนิสิต/รหัสบุคลากร</li>
+                <li>อีเมล และเบอร์โทรศัพท์สำหรับติดต่อเรื่องนัดหมาย</li>
+                <li>ประวัติการจองคิวและข้อความ Feedback ที่เกี่ยวข้อง</li>
+              </ul>
+              <p>ข้อมูลจะถูกใช้เพื่อการจัดการนัดหมายภายในระบบเท่านั้น ไม่มีการนำไปเผยแพร่เพื่อการพาณิชย์ และผู้ใช้งานสามารถติดต่อผู้ดูแลระบบเพื่อขอแก้ไขหรือลบบัญชีได้ตลอดเวลา</p>
+            </div>
+          `,
+          footerHtml: `<button type="button" id="pdpa-ok-btn" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">รับทราบ</button>`,
+          onMount: (mb, mf) => mf.querySelector('#pdpa-ok-btn').addEventListener('click', closeModal)
+        });
+      }
+      function openFaqModal() {
+        const faqs = [
+          ['จองคิวได้วันและเวลาไหนบ้าง?', 'จองได้เฉพาะวันทำงานราชการ (จันทร์–ศุกร์) เวลา 08:30–12:00 น. และ 13:00–16:30 น. ยกเว้นเวลาพักเที่ยง 12:00–13:00 น. และวันเสาร์–อาทิตย์'],
+          ['หลังจองแล้วต้องทำอย่างไรต่อ?', 'ไปที่หน้า "ตรวจสอบคิว" เพื่อดูสถานะ (รออนุมัติ / ยืนยันแล้ว) สามารถกดดาวน์โหลดบัตรคิว QR หรือเพิ่มลงปฏิทิน .ics ได้'],
+          ['ต้องการเปลี่ยนวัน-เวลา ต้องยกเลิกแล้วจองใหม่ไหม?', 'ไม่ต้องครับ กดปุ่ม "ขอเลื่อนคิว" ที่รายการจองของคุณในหน้าตรวจสอบคิว เพื่อเลือกวันและเวลาราชการใหม่ที่ว่างได้ทันที'],
+          ['ติดต่อผู้ดูแลระบบได้ทางไหน?', 'กดปุ่ม Live Chat มุมขวาล่าง เพื่อแชทสดกับผู้ดูแลระบบหรือแจ้งปัญหา/ข้อเสนอแนะได้ตลอดเวลา'],
+          ['ลืมรหัสผ่านทำอย่างไร?', 'แจ้งผู้ดูแลระบบผ่านแชทหรืออาจารย์ประจำสาขา เพื่อดำเนินการรีเซ็ตรหัสผ่านใหม่ให้บัญชีของคุณ']
+        ];
+        openModal({
+          title: 'ขั้นตอนการจอง & คำถามที่พบบ่อย (FAQ)',
+          size: 'max-w-lg',
+          bodyHtml: `
+            <div class="space-y-4 text-xs">
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                  <div class="w-6 h-6 mx-auto rounded-full bg-sky-600 text-white font-bold flex items-center justify-center mb-1.5">1</div>
+                  <div class="font-bold text-slate-900">เลือกอาจารย์</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">กดจองคิวที่การ์ดอาจารย์</div>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div class="w-6 h-6 mx-auto rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center mb-1.5">2</div>
+                  <div class="font-bold text-slate-900">เลือกวัน-เวลา</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">กดหาเวลาว่างเร็วสุดได้</div>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <div class="w-6 h-6 mx-auto rounded-full bg-amber-500 text-white font-bold flex items-center justify-center mb-1.5">3</div>
+                  <div class="font-bold text-slate-900">ยืนยัน &amp; ติดตาม</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">ดูสถานะ &amp; QR ในตรวจสอบคิว</div>
+                </div>
+              </div>
+              <div class="space-y-2">
+                ${faqs.map(([q, a]) => `
+                  <details class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <summary class="font-bold text-slate-800 cursor-pointer">${escapeHtml(q)}</summary>
+                    <p class="text-slate-600 mt-2 leading-relaxed">${escapeHtml(a)}</p>
+                  </details>
+                `).join('')}
+              </div>
+            </div>
+          `,
+          footerHtml: `<button type="button" id="faq-close-btn" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">ปิดหน้าต่าง</button>`,
+          onMount: (mb, mf) => mf.querySelector('#faq-close-btn').addEventListener('click', closeModal)
+        });
+      }
+      function findNextAvailableSlot(prof, startDateStr) {
+        if (!prof) return null;
+        let cur = startDateStr || todayISO();
+        for (let i = 0; i < 45; i++) {
+          if (isGovWorkingDay(cur)) {
+            const res = generateSlotsForDate(prof, cur);
+            const open = (res.slots || []).find(s => s.available);
+            if (open) return { date: cur, slot: open };
+          }
+          const dt = new Date(cur + 'T00:00:00');
+          dt.setDate(dt.getDate() + 1);
+          cur = dt.toISOString().slice(0, 10);
+        }
+        return null;
+      }
+      function openRescheduleModal(bookingId) {
+        const b = state.bookings.find(x => x.id === bookingId);
+        if (!b) return;
+        const prof = getProfessor(b.professorId);
+        if (!prof) return;
+        let selSlot = null;
+        const minDate = todayISO();
+        const maxDate = addDaysISO(minDate, Number(state.settings.maxAdvanceDays) || 30);
+        openModal({
+          title: `ขอเลื่อนคิว • ${b.refCode}`,
+          size: 'max-w-md',
+          bodyHtml: `
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="font-bold text-slate-900">${escapeHtml(getProfessorFullName(prof))}</div>
+                <div class="text-slate-600 mt-0.5">คิวเดิม: ${escapeHtml(formatThaiDate(b.date))} เวลา ${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="font-semibold text-slate-700">เลือกวันทำงานราชการใหม่ (จ.–ศ.)</label>
+                  <button type="button" id="rs-next-btn" class="text-[11px] font-semibold text-sky-600 hover:underline">หาเวลาว่างเร็วสุด</button>
+                </div>
+                <input id="rs-date" type="date" value="${escapeHtml(b.date)}" min="${escapeHtml(minDate)}" max="${escapeHtml(maxDate)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div id="rs-slots" class="grid grid-cols-3 gap-2"></div>
+              <div id="rs-err" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></div>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="rs-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium">ยกเลิก</button>
+            <button type="button" id="rs-save" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold">ยืนยันเลื่อนคิว</button>
+          `,
+          onMount: (mb, mf) => {
+            const dEl = mb.querySelector('#rs-date');
+            const sBox = mb.querySelector('#rs-slots');
+            const eBox = mb.querySelector('#rs-err');
+            const drawSlots = () => {
+              selSlot = null;
+              eBox.classList.add('hidden');
+              const d = dEl.value;
+              if (!d || !isGovWorkingDay(d)) {
+                sBox.innerHTML = '<div class="col-span-3 text-center text-rose-600 py-3">กรุณาเลือกวันทำงานราชการ (จันทร์–ศุกร์)</div>';
+                return;
+              }
+              const res = generateSlotsForDate(prof, d);
+              if (!res.slots.length) {
+                sBox.innerHTML = '<div class="col-span-3 text-center text-slate-400 py-3">ไม่มีช่วงเวลาว่างในวันนี้</div>';
+                return;
+              }
+              sBox.innerHTML = res.slots.map((s, idx) => `
+                <button type="button" data-rs-idx="${idx}" ${!s.available ? 'disabled' : ''} class="px-2 py-2 rounded-xl border text-[11px] font-semibold transition ${s.available ? 'border-slate-200 bg-white hover:border-sky-400 text-slate-700' : 'border-slate-100 bg-slate-100 text-slate-400 line-through cursor-not-allowed'}">
+                  ${escapeHtml(s.start)}-${escapeHtml(s.end)}
+                </button>`).join('');
+              sBox.querySelectorAll('[data-rs-idx]').forEach(btn => btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.rsIdx);
+                selSlot = res.slots[idx];
+                sBox.querySelectorAll('[data-rs-idx]').forEach(x => x.classList.remove('bg-sky-600', 'text-white', 'border-sky-600'));
+                btn.classList.add('bg-sky-600', 'text-white', 'border-sky-600');
+              }));
+            };
+            dEl.addEventListener('change', drawSlots);
+            mb.querySelector('#rs-next-btn').addEventListener('click', () => {
+              const found = findNextAvailableSlot(prof, todayISO());
+              if (!found) return showToast('ไม่พบช่วงเวลาว่างใน 45 วันข้างหน้า', 'warning');
+              dEl.value = found.date;
+              drawSlots();
+              const matchBtn = Array.from(sBox.querySelectorAll('[data-rs-idx]')).find(b => b.textContent.trim().startsWith(found.slot.start));
+              if (matchBtn) matchBtn.click();
+            });
+            drawSlots();
+            mf.querySelector('#rs-cancel').addEventListener('click', closeModal);
+            mf.querySelector('#rs-save').addEventListener('click', () => {
+              if (!dEl.value || !isGovWorkingDay(dEl.value) || !selSlot) {
+                eBox.textContent = 'กรุณาเลือกวันทำงานราชการและช่วงเวลาว่างใหม่';
+                eBox.classList.remove('hidden');
+                return;
+              }
+              const oldText = `${formatThaiDate(b.date)} ${b.startTime}-${b.endTime}`;
+              b.date = dEl.value;
+              b.startTime = selSlot.start;
+              b.endTime = selSlot.end;
+              b.queueNo = computeQueueNumber(prof.id, b.date);
+              logAction(currentUser ? currentUser.name : 'ผู้ใช้งาน', `เลื่อนคิว ${b.refCode} จาก ${oldText} เป็น ${formatThaiDate(b.date)} ${b.startTime}-${b.endTime}`, currentUser ? currentUser.id : null, 'booking');
+              pushNotification({
+                title: `เลื่อนคิวจอง ${b.refCode}`,
+                message: `เปลี่ยนจาก ${oldText} เป็น ${formatThaiDate(b.date)} เวลา ${b.startTime}-${b.endTime}`,
+                type: 'booking_status',
+                bookingId: b.id,
+                targetRoles: ['admin'],
+                targetUserIds: state.users.filter(u => u.professorId === prof.id).map(u => u.id)
+              });
+              closeModal();
+              showToast(`เลื่อนคิว ${b.refCode} เรียบร้อยแล้ว`, 'success');
+              if (currentView === 'lookup') renderLookupResults();
+              else if (currentView === 'professor') renderProfessorPortal();
+              else if (currentView === 'admin') renderAdminView();
+            });
+          }
+        });
+      }
 
       function getSecurityConfig() {
         return { ...DEFAULT_SECURITY_SETTINGS, ...((typeof state !== 'undefined' && state.settings && state.settings.security) || {}) };
@@ -2372,6 +2647,7 @@
         const mergedSettings = { ...def.settings, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) };
         mergedSettings.security = { ...DEFAULT_SECURITY_SETTINGS, ...((raw.settings && raw.settings.security) || {}) };
         mergedSettings.plugins = { ...DEFAULT_PLUGIN_SETTINGS, ...((raw.settings && raw.settings.plugins) || {}) };
+        mergedSettings.telegram = { ...DEFAULT_TELEGRAM_SETTINGS, ...((raw.settings && raw.settings.telegram) || {}) };
         if (!mergedSettings.cloudUrl || !String(mergedSettings.cloudUrl).trim()) {
           mergedSettings.cloudUrl = def.settings.cloudUrl;
           mergedSettings.cloudRoom = mergedSettings.cloudRoom || def.settings.cloudRoom;
@@ -2408,7 +2684,8 @@
 
       function loadSession() {
         try {
-          const uidSaved = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+          localStorage.removeItem(SESSION_KEY);
+          const uidSaved = sessionStorage.getItem(SESSION_KEY);
           if (!uidSaved) return null;
           return state.users.find(u => u.id === uidSaved) || null;
         } catch (e) {
@@ -2416,19 +2693,13 @@
         }
       }
 
-      function saveSession(user, remember = true) {
+      function saveSession(user) {
         currentUser = user;
         try {
+          localStorage.removeItem(SESSION_KEY);
           if (user) {
-            if (remember) {
-              localStorage.setItem(SESSION_KEY, user.id);
-              sessionStorage.removeItem(SESSION_KEY);
-            } else {
-              sessionStorage.setItem(SESSION_KEY, user.id);
-              localStorage.removeItem(SESSION_KEY);
-            }
+            sessionStorage.setItem(SESSION_KEY, user.id);
           } else {
-            localStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem(SESSION_KEY);
           }
         } catch (e) {}
@@ -3326,16 +3597,19 @@
         const err = document.getElementById('login-error');
         if (err) err.classList.add('hidden');
         const idInput = document.getElementById('login-identifier');
+        const pwInput = document.getElementById('login-password');
         const remChk = document.getElementById('login-remember');
         const forgetBtn = document.getElementById('login-forget-btn');
         let savedId = '';
         try { savedId = localStorage.getItem(REMEMBER_ID_KEY) || ''; } catch (e) {}
+        if (pwInput) pwInput.value = '';
         if (idInput && savedId && !idInput.value) {
           idInput.value = savedId;
           if (remChk) remChk.checked = true;
         }
         if (forgetBtn) forgetBtn.classList.toggle('hidden', !savedId);
-        if (idInput && !idInput.value) setTimeout(() => idInput.focus(), 120);
+        if (idInput && idInput.value && pwInput) setTimeout(() => pwInput.focus(), 120);
+        else if (idInput && !idInput.value) setTimeout(() => idInput.focus(), 120);
       }
 
       function performLogin(identifier, password, rememberOpt) {
@@ -3639,6 +3913,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ต้องการเข้าพบ <span class="text-rose-500">*</span></label>
+                <div class="flex justify-end mb-1"><button type="button" id="bk-next-avail-btn" class="text-[11px] font-semibold text-sky-600 hover:text-sky-700 hover:underline">หาช่วงเวลาว่างเร็วที่สุด</button></div>
                 <input id="bk-date" type="date" value="${escapeHtml(defaultDate)}" min="${escapeHtml(minDate)}" max="${escapeHtml(maxDate)}" required
                   class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400/40 focus:border-sky-500" />
                 <div id="bk-date-hint" class="text-[11px] text-slate-500 mt-1">${escapeHtml(formatThaiDate(defaultDate))}</div>
@@ -3776,6 +4051,16 @@
             }
 
             dateInput.addEventListener('change', renderSlots);
+            const nextAvailBtn = body.querySelector('#bk-next-avail-btn');
+            if (nextAvailBtn) nextAvailBtn.addEventListener('click', () => {
+              const found = findNextAvailableSlot(prof, todayISO());
+              if (!found) return showToast('ไม่พบช่วงเวลาว่างใน 45 วันข้างหน้า', 'warning');
+              dateInput.value = found.date;
+              renderSlots();
+              const btn = Array.from(slotsBox.querySelectorAll('button')).find(x => x.textContent.trim().startsWith(found.slot.start));
+              if (btn) btn.click();
+              showToast(`พบเวลาว่างเร็วสุด: ${formatThaiDate(found.date)} ${found.slot.start}`, 'info');
+            });
             renderSlots();
 
             footer.querySelector('#bk-cancel-btn').addEventListener('click', closeModal);
@@ -3877,6 +4162,7 @@
               };
 
               state.bookings.unshift(booking);
+              sendTelegramNotify(`📌 จองคิวใหม่ Tsu-Booking\nรหัส: ${booking.refCode} (คิว ${booking.queueNo})\nผู้จอง: ${booking.studentName}\nอาจารย์: ${getProfessorFullName(prof)}\nวันที่: ${formatThaiDate(booking.date)} เวลา ${booking.startTime}-${booking.endTime}`);
               const linkedProfUsers = state.users.filter(u => u.professorId === prof.id).map(u => u.id);
               const adminUsers = state.users.filter(u => {
                 const r = getRole(u.roleId);
@@ -4020,12 +4306,16 @@
                   </div>` : ''}
               </div>
               <div class="flex items-center gap-2 shrink-0">
+                ${canCancel ? `<button type="button" data-student-reschedule="${escapeHtml(b.id)}" class="px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition">ขอเลื่อนคิว</button>` : ''}
                 ${canCancel ? `<button type="button" data-student-cancel="${escapeHtml(b.id)}" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">ยกเลิกคิว</button>` : ''}
               </div>
             </div>
           `;
         }).join('');
 
+        box.querySelectorAll('[data-student-reschedule]').forEach(btn => {
+          btn.addEventListener('click', () => openRescheduleModal(btn.dataset.studentReschedule));
+        });
         box.querySelectorAll('[data-student-cancel]').forEach(btn => {
           btn.addEventListener('click', () => {
             const b = state.bookings.find(x => x.id === btn.dataset.studentCancel);
@@ -4655,6 +4945,37 @@
               </div>
             </div>
           </div>
+
+          ${(() => {
+            const rated = state.bookings.filter(b => b.profFeedback && Number(b.profFeedback.rating) > 0);
+            const avg = rated.length ? (rated.reduce((sum, b) => sum + Number(b.profFeedback.rating || 0), 0) / rated.length) : 0;
+            const byProf = state.professors.map(p => {
+              const pr = rated.filter(b => b.professorId === p.id);
+              const pa = pr.length ? (pr.reduce((s, b) => s + Number(b.profFeedback.rating || 0), 0) / pr.length) : 0;
+              return { name: getProfessorFullName(p), count: pr.length, avg: pa };
+            });
+            return `
+              <div class="glass-card rounded-2xl p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-slate-900 text-sm">สรุปคะแนนความพึงพอใจ &amp; Feedback</h3>
+                    <p class="text-[11px] text-slate-500">คำนวณจากคะแนนดาว (1–5) ในระบบจริง</p>
+                  </div>
+                  <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                    เฉลี่ยรวม ${avg.toFixed(2)} / 5.00 ★ (${rated.length} รายการ)
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                  ${byProf.map(x => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                      <span class="truncate font-medium text-slate-700">${escapeHtml(x.name)}</span>
+                      <span class="shrink-0 font-bold text-amber-600">${x.count ? `${x.avg.toFixed(1)} ★ (${x.count})` : 'ยังไม่มี'}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
         `;
 
         const dashAddUsr = container.querySelector('#dash-add-user-btn');
@@ -6966,6 +7287,18 @@
                   <input id="plg-clock" type="checkbox" class="mt-0.5" ${plg.liveGovClock ? 'checked' : ''} />
                   <span><strong>นาฬิกาเวลาราชการสด (มุมซ้ายล่าง)</strong><br/><span class="text-slate-500">แสดงเวลาจริงพร้อมสถานะใน/นอกเวลาราชการ (จ.–ศ. 08:30–16:30)</span></span>
                 </label>
+                <div class="border-t border-slate-100 pt-3 space-y-2">
+                  <div class="font-bold text-slate-900">แจ้งเตือนเข้า Telegram Bot (ไม่บังคับ)</div>
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="tg-enabled" type="checkbox" ${getTelegramConfig().enabled ? 'checked' : ''} />
+                    <span>เปิดส่งแจ้งเตือนคิวจองใหม่เข้า Telegram</span>
+                  </label>
+                  <input id="tg-token" type="password" value="${escapeHtml(getTelegramConfig().botToken || '')}" placeholder="Bot Token (จาก @BotFather)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[11px]" />
+                  <div class="flex gap-2">
+                    <input id="tg-chat-id" type="text" value="${escapeHtml(getTelegramConfig().chatId || '')}" placeholder="Chat ID ผู้รับ" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono text-[11px]" />
+                    <button type="button" id="tg-test-btn" class="px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 font-semibold shrink-0">ทดสอบส่ง</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -7013,6 +7346,11 @@
               qrPass: container.querySelector('#plg-qr').checked,
               confetti: container.querySelector('#plg-confetti').checked,
               liveGovClock: container.querySelector('#plg-clock').checked
+            },
+            telegram: {
+              enabled: container.querySelector('#tg-enabled').checked,
+              botToken: container.querySelector('#tg-token').value.trim(),
+              chatId: container.querySelector('#tg-chat-id').value.trim()
             }
           };
           logAction('ผู้ดูแลระบบ', 'อัปเดตการตั้งค่าความปลอดภัยและปลั๊กอิน', currentUser ? currentUser.id : null, 'settings');
@@ -7021,6 +7359,16 @@
           resetIdleTimer();
           showToast('บันทึกการตั้งค่าความปลอดภัย & ปลั๊กอินแล้ว', 'success');
           renderAdminSecurity(container);
+        });
+        const tgTestBtn = container.querySelector('#tg-test-btn');
+        if (tgTestBtn) tgTestBtn.addEventListener('click', async () => {
+          const r = await sendTelegramNotify('ทดสอบการแจ้งเตือนจากระบบ Tsu-Booking สำเร็จ!', {
+            enabled: true,
+            botToken: container.querySelector('#tg-token').value.trim(),
+            chatId: container.querySelector('#tg-chat-id').value.trim()
+          });
+          if (r.ok) showToast('ส่งข้อความทดสอบเข้า Telegram สำเร็จ!', 'success');
+          else showToast('ส่งไม่สำเร็จ กรุณาตรวจสอบ Bot Token และ Chat ID', 'warning');
         });
         container.querySelector('#sec-clear-events').addEventListener('click', () => {
           state.securityEvents = [];
@@ -7069,6 +7417,180 @@
               </div>`).join('');
             out.scrollTop = out.scrollHeight;
           }
+        };
+
+        const tryNaturalLanguageCommand = (text) => {
+          const t = String(text || '').trim();
+          const low = t.toLowerCase();
+          const actor = getCurrentUser();
+          const logDev = (msg) => logAction(actor ? actor.name : 'Admin', `DEV Smart: ${msg}`, actor ? actor.id : null, 'settings');
+
+          // 1) Delete notifications
+          if (/ลบ.*แจ้งเตือน|ล้าง.*แจ้งเตือน|deletenotif/i.test(t)) {
+            runDevCommand('deletenotify');
+            return true;
+          }
+          // 2) Open add modals directly
+          if (/^(เพิ่ม|สร้าง)/.test(t)) {
+            if (/อาจารย์/.test(t)) { openProfessorFormModal(null, container); printLine('เปิดหน้าต่างเพิ่มอาจารย์เรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/บัญชี|ผู้ใช้|สมาชิก|นิสิต|บุคลากร/.test(t)) { openUserModal(null, container); printLine('เปิดหน้าต่างเพิ่มบัญชีผู้ใช้งานเรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/บทบาท|role/i.test(t)) { openRoleModal(null, container); printLine('เปิดหน้าต่างเพิ่มบทบาทใหม่เรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/คิว|จอง/.test(t)) { openAdminBookingFormModal(null, container); printLine('เปิดหน้าต่างเพิ่มคิวจองเรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/วันหยุด|ปิดรับ/.test(t)) { openBlockedModal(null, container); printLine('เปิดหน้าต่างเพิ่มวันหยุดเรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/หัวข้อ/.test(t)) { openTopicModal(null, container); printLine('เปิดหน้าต่างเพิ่มหัวข้อการนัดพบเรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            if (/คณะ|สาขา|หน่วยงาน/.test(t)) { openDeptModal(null, container); printLine('เปิดหน้าต่างเพิ่มคณะ/สาขาเรียบร้อยแล้ว', 'text-emerald-400'); return true; }
+            openDevAddPickerModal(container);
+            printLine('เปิดหน้าต่างเลือกสิ่งที่ต้องการเพิ่มแล้ว', 'text-emerald-400');
+            return true;
+          }
+          // 3) Theme / color changes
+          const hexMatch = t.match(/#([0-9a-fA-F]{6})/);
+          const colorMap = [
+            [/เขียว|มรกต|green/i, '#047857', '#10b981', 'สีเขียวมรกต'],
+            [/ฟ้า|sky|blue/i, '#0284c7', '#0ea5e9', 'สีฟ้าสว่าง'],
+            [/กรม|น้ำเงินเข้ม|navy/i, '#1d4ed8', '#3b82f6', 'สีกรมท่า'],
+            [/ม่วง|คราม|indigo|purple/i, '#4338ca', '#6366f1', 'สีม่วงคราม'],
+            [/ส้ม|อำพัน|orange/i, '#ea580c', '#f97316', 'สีส้ม'],
+            [/แดง|ชมพู|rose|red/i, '#be123c', '#f43f5e', 'สีแดงกุหลาบ'],
+            [/เทา|ดำ|slate|dark/i, '#334155', '#64748b', 'สีเทาเข้ม']
+          ];
+          if (/รีเซ็ต.*สี|คืนค่า.*สี|สีเริ่มต้น/.test(t)) {
+            state.settings.ui = { ...DEFAULT_UI_SETTINGS, ...(state.settings.ui && state.settings.ui.logoUrl ? { logoUrl: state.settings.ui.logoUrl } : {}) };
+            applyUiTheme(); saveState();
+            logDev('รีเซ็ตสีธีมเป็นค่าเริ่มต้น');
+            printLine('อัปเดตสำเร็จ: รีเซ็ตสีธีมเป็นค่าเริ่มต้นและซิงก์ขึ้นระบบแล้ว', 'text-emerald-400');
+            showToast('รีเซ็ตสีธีมเรียบร้อยแล้ว', 'success');
+            return true;
+          }
+          if (/สี|ธีม/.test(t) && (hexMatch || colorMap.some(([re]) => re.test(t)))) {
+            let pColor = hexMatch ? hexMatch[0] : null;
+            let sColor = pColor;
+            let cName = pColor;
+            if (!pColor) {
+              const found = colorMap.find(([re]) => re.test(t));
+              pColor = found[1]; sColor = found[2]; cName = found[3];
+            }
+            state.settings.ui = { ...DEFAULT_UI_SETTINGS, ...(state.settings.ui || {}), primaryColor: pColor, secondaryColor: sColor };
+            applyUiTheme(); renderChrome(); saveState();
+            logDev(`เปลี่ยนสีธีมเป็น ${cName}`);
+            printLine(`อัปเดตสำเร็จ: เปลี่ยนสีหลักของเว็บเป็น ${cName} (${pColor}) แล้วทันที`, 'text-emerald-400');
+            showToast(`เปลี่ยนธีมเป็น ${cName} แล้ว`, 'success');
+            return true;
+          }
+          // 4) Change website text (title, subtitle, hero)
+          let m = t.match(/เปลี่ยน(?:ชื่อเว็บ|ชื่อระบบ|ชื่อมหาลัย|ชื่อมหาวิทยาลัย)เป็น\s*(.+)/);
+          if (m && m[1].trim()) {
+            const val = sanitizeUserInput(m[1].trim());
+            state.settings.universityName = val;
+            renderChrome(); saveState(); logDev(`เปลี่ยนชื่อเว็บเป็น "${val}"`);
+            printLine(`อัปเดตสำเร็จ: เปลี่ยนชื่อเว็บเป็น "${val}" แล้ว`, 'text-emerald-400');
+            showToast('อัปเดตชื่อเว็บเรียบร้อยแล้ว', 'success');
+            return true;
+          }
+          m = t.match(/เปลี่ยน(?:ชื่อรอง|subtitle)เป็น\s*(.+)/i);
+          if (m && m[1].trim()) {
+            const val = sanitizeUserInput(m[1].trim());
+            state.settings.subtitle = val;
+            renderChrome(); saveState(); logDev(`เปลี่ยนชื่อรองเป็น "${val}"`);
+            printLine(`อัปเดตสำเร็จ: เปลี่ยนชื่อรองเป็น "${val}" แล้ว`, 'text-emerald-400');
+            showToast('อัปเดตชื่อรองเรียบร้อยแล้ว', 'success');
+            return true;
+          }
+          m = t.match(/เปลี่ยนหัวข้อหน้าแรกเป็น\s*(.+)/);
+          if (m && m[1].trim()) {
+            const val = sanitizeUserInput(m[1].trim());
+            state.settings.heroTitle = val;
+            renderChrome(); saveState(); logDev(`เปลี่ยนหัวข้อหน้าแรกเป็น "${val}"`);
+            printLine(`อัปเดตสำเร็จ: เปลี่ยนหัวข้อหน้าแรกเป็น "${val}" แล้ว`, 'text-emerald-400');
+            showToast('อัปเดตหัวข้อหน้าแรกแล้ว', 'success');
+            return true;
+          }
+          m = t.match(/เปลี่ยนคำอธิบายหน้าแรกเป็น\s*(.+)/);
+          if (m && m[1].trim()) {
+            const val = sanitizeUserInput(m[1].trim());
+            state.settings.heroDescription = val;
+            renderChrome(); saveState(); logDev(`เปลี่ยนคำอธิบายหน้าแรกเป็น "${val}"`);
+            printLine(`อัปเดตสำเร็จ: เปลี่ยนคำอธิบายหน้าแรกเป็น "${val}" แล้ว`, 'text-emerald-400');
+            showToast('อัปเดตคำอธิบายหน้าแรกแล้ว', 'success');
+            return true;
+          }
+          // 5) Announcement banner & Broadcast
+          if (/^(ส่งประกาศ|ประกาศแจ้งเตือน)\s+(.+)/.test(t)) {
+            const msg = t.replace(/^(ส่งประกาศ|ประกาศแจ้งเตือน)\s+/, '').trim();
+            runDevCommand('broadcast ' + msg);
+            return true;
+          }
+          if (/ปิดประกาศ|ซ่อนประกาศ/.test(t)) {
+            state.settings.announcementEnabled = false;
+            renderChrome(); saveState(); logDev('ปิดแถบประกาศหน้าเว็บ');
+            printLine('อัปเดตสำเร็จ: ปิดแถบประกาศด้านบนแล้ว', 'text-emerald-400');
+            showToast('ปิดแถบประกาศแล้ว', 'info');
+            return true;
+          }
+          m = t.match(/^(?:เปิดประกาศ|ตั้งประกาศ|เขียนประกาศ)\s*(.+)/);
+          if (m && m[1].trim()) {
+            const val = sanitizeUserInput(m[1].trim());
+            state.settings.announcementEnabled = true;
+            state.settings.announcementText = val;
+            announcementDismissed = false;
+            renderChrome(); saveState(); logDev(`เปิดประกาศ: ${val}`);
+            printLine(`อัปเดตสำเร็จ: เปิดแถบประกาศ "${val}" แล้ว`, 'text-emerald-400');
+            showToast('อัปเดตแถบประกาศเรียบร้อยแล้ว', 'success');
+            return true;
+          }
+          // 6) Plugin & sound toggles
+          const togglePlugin = (key, label, turnOn) => {
+            state.settings.plugins = { ...getPluginConfig(), [key]: turnOn };
+            saveState();
+            if (key === 'liveGovClock') updateGovLiveClock();
+            logDev(`${turnOn ? 'เปิด' : 'ปิด'}ปลั๊กอิน ${label}`);
+            printLine(`อัปเดตสำเร็จ: ${turnOn ? 'เปิด' : 'ปิด'}${label} แล้ว`, 'text-emerald-400');
+            showToast(`${turnOn ? 'เปิด' : 'ปิด'}${label} แล้ว`, 'success');
+            return true;
+          };
+          if (/^(เปิด|ปิด)/.test(t)) {
+            const turnOn = t.startsWith('เปิด');
+            if (/เสียง/.test(t)) {
+              state.settings.sound = { ...DEFAULT_SOUND_SETTINGS, ...(state.settings.sound || {}), enabled: turnOn };
+              soundEnabled = turnOn; saveState();
+              printLine(`อัปเดตสำเร็จ: ${turnOn ? 'เปิด' : 'ปิด'}เสียงแจ้งเตือนแล้ว`, 'text-emerald-400');
+              return true;
+            }
+            if (/นาฬิกา|เวลาราชการ/.test(t)) return togglePlugin('liveGovClock', 'นาฬิกาเวลาราชการสด', turnOn);
+            if (/เอฟเฟกต์|confetti|กระดาษสี/i.test(t)) return togglePlugin('confetti', 'เอฟเฟกต์ฉลองเมื่อจองสำเร็จ', turnOn);
+            if (/qr|บัตรคิว/i.test(t)) return togglePlugin('qrPass', 'บัตรคิวดิจิทัล QR', turnOn);
+            if (/ปฏิทิน|ics/i.test(t)) return togglePlugin('calendarIcs', 'ปุ่มเพิ่มลงปฏิทิน (.ics)', turnOn);
+            if (/แบนเนอร์|hero/i.test(t)) {
+              state.settings.ui = { ...DEFAULT_UI_SETTINGS, ...(state.settings.ui || {}), showHero: turnOn };
+              applyUiTheme(); saveState();
+              printLine(`อัปเดตสำเร็จ: ${turnOn ? 'เปิด' : 'ปิด'}แบนเนอร์หน้าแรกแล้ว`, 'text-emerald-400');
+              return true;
+            }
+          }
+          // 7) Quick navigation & info commands in Thai
+          const navMap = [
+            [/ภาพรวม|แดชบอร์ด|dashboard/i, 'dashboard'],
+            [/คิวจอง|จัดการคิว/, 'bookings'],
+            [/รายชื่ออาจารย์|หน้าอาจารย์/, 'professors'],
+            [/ผู้ใช้|บทบาท/, 'roles'],
+            [/แชท|ข้อเสนอแนะ/, 'chat'],
+            [/log|ประวัติกิจกรรม/i, 'logs'],
+            [/แต่งเว็บ|ธีม|สีเว็บ/, 'appearance'],
+            [/ตั้งค่า/, 'settings'],
+            [/สำรอง|cloud|firebase/i, 'backup'],
+            [/ความปลอดภัย|ป้องกัน|ปลั๊กอิน/, 'security']
+          ];
+          if (/^(ไปหน้า|เปิดหน้า|ดูหน้า|สลับไป)/.test(t)) {
+            const found = navMap.find(([re]) => re.test(t));
+            if (found) { runDevCommand('open ' + found[1]); return true; }
+          }
+          if (/สรุป|สถานะระบบ/.test(low)) { runDevCommand('status'); return true; }
+          if (/รายชื่อผู้ใช้|มีผู้ใช้กี่คน/.test(t)) { runDevCommand('users'); return true; }
+          if (/รายชื่ออาจารย์|มีอาจารย์กี่คน/.test(t)) { runDevCommand('profs'); return true; }
+          if (/ดูคิว|มีคิวกี่คิว/.test(t)) { runDevCommand('bookings'); return true; }
+          if (/สำรองข้อมูล|export|ดาวน์โหลดข้อมูล/i.test(t)) { runDevCommand('export'); return true; }
+          if (/ซิงก์|อัปโหลดขึ้นคลาวด์|sync/i.test(t)) { runDevCommand('sync'); return true; }
+          return false;
         };
 
         const runDevCommand = raw => {
@@ -7204,8 +7726,10 @@
             a.click();
             URL.revokeObjectURL(url);
             printLine('ดาวน์โหลดไฟล์สำรองข้อมูล JSON เรียบร้อยแล้ว', 'text-emerald-400');
+          } else if (tryNaturalLanguageCommand(trimmed)) {
+            return;
           } else {
-            printLine(`ไม่พบคำสั่ง "${raw}" — พิมพ์ help เพื่อดูรายการคำสั่งทั้งหมด`, 'text-rose-400');
+            printLine(`ยังไม่เข้าใจคำสั่ง "${trimmed}" — ลองพิมพ์ help หรือสั่งภาษาไทย เช่น "เปลี่ยนสีหลักเป็นสีเขียว", "เปิดประกาศ ...", "เพิ่มอาจารย์", "ปิดนาฬิกา", "ลบการแจ้งเตือนทั้งหมด"`, 'text-rose-400');
           }
         };
 
@@ -7251,12 +7775,12 @@
               </div>
 
               <div id="dev-cmd-output" class="p-4 min-h-[150px] max-h-[260px] overflow-y-auto space-y-1 bg-slate-950/80">
-                <div class="font-mono text-xs text-slate-400">พิมพ์คำสั่ง <span class="text-emerald-400 font-bold">deletenotify</span> เพื่อลบการแจ้งเตือนทั้งหมดใน Log หรือ <span class="text-amber-300 font-bold">add</span> เพื่อเลือกเพิ่มข้อมูล (พิมพ์ <span class="text-sky-300 font-bold">help</span> เพื่อดูทั้งหมด)</div>
+                <div class="font-mono text-xs text-slate-400">สั่งได้ทั้งคำสั่งสั้น (<span class="text-emerald-400 font-bold">deletenotify</span>, <span class="text-amber-300 font-bold">add</span>, <span class="text-sky-300 font-bold">help</span>) และ <strong>ภาษาไทยแบบธรรมชาติ</strong> เช่น <span class="text-emerald-300">"เปลี่ยนสีหลักเป็นสีเขียว"</span>, <span class="text-emerald-300">"เปิดประกาศ ปิดปรับปรุง 16:00 น."</span>, <span class="text-emerald-300">"เพิ่มอาจารย์"</span>, <span class="text-emerald-300">"ปิดนาฬิกา"</span></div>
               </div>
 
               <form id="dev-cmd-form" class="p-3 bg-slate-900 border-t border-slate-700 flex items-center gap-2">
                 <span class="text-emerald-400 font-mono font-bold text-sm pl-1">&gt;_</span>
-                <input id="dev-cmd-input" type="text" autocomplete="off" placeholder="พิมพ์คำสั่ง เช่น deletenotify, add, status, users, open bookings, help..."
+                <input id="dev-cmd-input" type="text" autocomplete="off" placeholder="พิมพ์คำสั่งหรือภาษาไทย เช่น เปลี่ยนสีหลักเป็นสีเขียว, เปิดประกาศ ..., เพิ่มอาจารย์, deletenotify..."
                   class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
                 <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold font-mono transition shrink-0">RUN</button>
               </form>
@@ -7950,6 +8474,11 @@
             err.textContent = 'อนุญาตให้สมัครเฉพาะบทบาท นิสิต หรือ บุคลากรทั่วไป เท่านั้น';
             err.classList.remove('hidden'); return;
           }
+          const pdpaEl = document.getElementById('reg-pdpa');
+          if (pdpaEl && !pdpaEl.checked) {
+            err.textContent = 'กรุณาติ๊กยินยอมนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ก่อนสมัครสมาชิก';
+            err.classList.remove('hidden'); return;
+          }
           const name = document.getElementById('reg-name').value.trim();
           const code = document.getElementById('reg-code').value.trim();
           const email = document.getElementById('reg-email').value.trim().toLowerCase();
@@ -8043,6 +8572,17 @@
         setInterval(updateGovLiveClock, 1000);
         ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdleTimer, { passive: true }));
         resetIdleTimer();
+        try { applyDarkMode(localStorage.getItem(DARK_MODE_KEY) === '1'); } catch (e) {}
+        const dmBtn = document.getElementById('dark-mode-btn');
+        if (dmBtn) dmBtn.addEventListener('click', () => {
+          const next = !document.body.classList.contains('dark-mode');
+          applyDarkMode(next);
+          try { localStorage.setItem(DARK_MODE_KEY, next ? '1' : '0'); } catch (e) {}
+        });
+        const faqBtn = document.getElementById('faq-open-btn');
+        if (faqBtn) faqBtn.addEventListener('click', openFaqModal);
+        const pdpaBtn = document.getElementById('open-pdpa-btn');
+        if (pdpaBtn) pdpaBtn.addEventListener('click', openPdpaModal);
       });
     })();
   </script>
